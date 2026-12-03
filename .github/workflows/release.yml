@@ -1,0 +1,59 @@
+name: NeoCloud app release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test the release packager
+        run: python3 -m unittest discover -s tests
+      - name: Build the app archive
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-ci' }}
+        run: python3 scripts/package_release.py "$TAG" "$RUNNER_TEMP"
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          archive=$(python3 scripts/package_release.py "$tag" "$RUNNER_TEMP")
+          if release=$(gh release view "$tag" --json isDraft,assets); then
+            if jq -e '.isDraft' <<<"$release" >/dev/null; then
+              gh release upload "$tag" "$archive" --clobber
+              gh release edit "$tag" --draft=false
+            else
+              jq -e --arg name "$(basename "$archive")" 'any(.assets[]; .name == $name)' <<<"$release" >/dev/null
+            fi
+            exit
+          fi
+          flags=()
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" "$archive" --verify-tag "${flags[@]}" --title "$tag" --notes "NeoCloud release archive: $(basename "$archive")"

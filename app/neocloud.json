@@ -1,0 +1,8 @@
+{
+  "app": "starter",
+  "name": "NeoCloud starter",
+  "version": "0.0.0-dev",
+  "description": "A minimal NeoCloud HTTP application.",
+  "entry": "main.luau",
+  "apis": ["neocloud:http"]
+}

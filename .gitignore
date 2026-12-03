@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+dist/
+*.tar.gz
+.env
+.env.*
+.DS_Store
