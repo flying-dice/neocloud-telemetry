@@ -1,8 +1,13 @@
 {
-  "app": "starter",
-  "name": "NeoCloud starter",
+  "app": "telemetry",
+  "name": "Telemetry",
   "version": "0.0.0-dev",
-  "description": "A minimal NeoCloud HTTP application.",
+  "description": "Read app logs and inspect NeoCloud activity.",
   "entry": "main.luau",
-  "apis": ["neocloud:http"]
+  "apis": [
+    "neocloud:http"
+  ],
+  "resource_allowlist": [
+    "kv://apps/registry"
+  ]
 }

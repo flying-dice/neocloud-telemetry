@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Check the web entry point
+        run: node --check app/public/telemetry.js
       - name: Test the release packager
         run: python3 -m unittest discover -s tests
       - name: Build the app archive
