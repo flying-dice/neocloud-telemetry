@@ -237,7 +237,11 @@ def revoked_session(page, host):
 def target_size(locator):
     expect(locator).to_be_visible()
     dimensions = locator.bounding_box()
-    assert dimensions["height"] >= 44 and dimensions["width"] >= 44, dimensions
+    identifier = locator.get_attribute("data-testid")
+    assert dimensions["height"] >= 44 and dimensions["width"] >= 44, (
+        f"{identifier} measures {dimensions['width']:.1f} × {dimensions['height']:.1f} CSS pixels. "
+        "Expected at least 44 × 44."
+    )
 
 
 def require_outside_tab_order(page, identifier):
