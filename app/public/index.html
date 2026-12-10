@@ -54,15 +54,21 @@
                   <input id="log-search" data-testid="log-search" type="search" placeholder="Find a log" aria-label="Find a log" autocomplete="off" tabindex="0">
                 </label>
                 <div class="selects">
-                  <label for="severity-filter">Show
-                    <select id="severity-filter" data-testid="severity-filter" tabindex="0">
-                      <option value="debug">Debug</option><option value="info" selected>Info</option>
-                      <option value="warn">Warn</option><option value="error">Error</option>
-                    </select>
-                  </label>
-                  <label for="writer-filter">Written By
-                    <select id="writer-filter" data-testid="writer-filter" tabindex="0"><option value="">All</option></select>
-                  </label>
+                  <div class="filter-field">
+                    <label for="severity-filter">Show</label>
+                    <div class="picker">
+                      <select id="severity-filter" data-testid="severity-filter" tabindex="0">
+                        <option value="debug">Debug</option><option value="info" selected>Info</option>
+                        <option value="warn">Warn</option><option value="error">Error</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label for="writer-filter">Written By</label>
+                    <div class="picker">
+                      <select id="writer-filter" data-testid="writer-filter" tabindex="0"><option value="">All</option></select>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div id="read-banner" class="notice" hidden>

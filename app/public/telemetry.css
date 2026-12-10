@@ -47,8 +47,32 @@ nav ui-image-view { color: var(--accent); }
 .search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--ink); border-radius: 8px; }
 input::placeholder { color: var(--muted); }
 .selects { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 8px; margin-top: 8px; }
-.selects label { display: grid; min-width: 0; gap: 3px; color: var(--muted); font-size: .82rem; font-weight: 600; }
-select { width: 100%; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.filter-field { display: grid; min-width: 0; gap: 3px; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.picker { position: relative; min-width: 0; }
+.picker::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 12px;
+  inset-block-start: 50%;
+  inline-size: 7px;
+  block-size: 7px;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.picker select {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 44px;
+  padding-inline: 8px 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
 .caption { margin: 4px 16px 0; padding: 8px 0; border-block-end: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
 #log-list { list-style: none; padding: 0; margin: 0; }
 .log-row { width: 100%; min-height: 70px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; text-align: start; border: 0; background: none; position: relative; padding: 12px 16px; }
