@@ -75,6 +75,10 @@ export class OperatorLogs {
     this.onChange = onChange;
   }
 
+  get loading() {
+    return Boolean(this.#active);
+  }
+
   #forget(app) {
     this.#cursors.delete(app);
     this.records = this.records.filter(line => line.app !== app);

@@ -73,6 +73,7 @@ function syncRows(records) {
     ? Array.from(list.children).find(item => item.getBoundingClientRect().bottom > position)
     : undefined;
   const anchorTop = anchor?.getBoundingClientRect().top;
+  announceRead();
   const visibleKeys = new Set(records.map(logKey));
   for (const [key, item] of rows) {
     if (visibleKeys.has(key)) continue;
@@ -127,19 +128,20 @@ function renderList() {
   const count = byId('logs-count');
   const total = store.records.length;
   const bounded = store.truncated && total === 300;
-  count.hidden = !store.ready && !total;
+  const incomplete = Boolean(store.failure || store.unavailable.length);
+  count.hidden = !total && (!store.ready || incomplete);
   count.textContent = bounded ? filtered.length + ' of 300+ Logs'
     : (filtered.length === total ? '' : filtered.length + ' of ') + total + ' Logs';
   syncRows(filtered);
   const state = byId('list-state');
-  state.hidden = Boolean(filtered.length || ((store.failure || store.unavailable.length) && !total && !store.ready));
+  state.hidden = Boolean(filtered.length || (incomplete && !total && !store.loading));
   if (state.hidden) {
     state.replaceChildren();
   } else if (total) {
     const description = 'Show ' + titleCase(severity.value) + ' and above, written by ' +
       (writer.value || 'all apps') + (query ? ', matching “' + search.value.trim() + '”' : '') + '.';
     state.replaceChildren(element('h2', 'No Matching Logs'), element('p', description));
-  } else if (store.ready) {
+  } else if (store.ready && !incomplete) {
     state.replaceChildren(element('h2', 'No Logs'), element('p', 'The node returned no records from its apps.'));
   } else if (!state.querySelector('.spinner')) {
     const spinner = element('span', '', 'spinner');
@@ -195,7 +197,6 @@ function render() {
     if (workspace.dataset.screen === 'detail') workspace.dataset.screen = view;
   }
   syncWriters();
-  announceRead();
   renderList();
   renderDetail();
 }
