@@ -21,6 +21,10 @@ The Fleet build opens Logs and offers an explicit Traces Unavailable view. It re
 
 The qualified node returns app logs and their stable IDs through the operator API. The Fleet presentation adopts the approved screen hierarchy while limiting displayed data and actions to the qualified capability. NeoCloud determines log retention. The page keeps a temporary reading window in memory.
 
+## Verification
+
+Passed on the sealed Linux x64 build from `ec306af7ea69cfd3d3de42ef786097a2d4131766` (SHA-256 `88345b2f931c227095b7a580c9d81c67273446f2c04e64684f64a2bb5917b768`). All 19 browser scenarios passed in Chromium and WebKit. Independent Windows Chrome and WebKit review exercised the deployed app with a same-origin operator gateway on a scratch NeoCloud node, including the locked state on direct access to the protected node. The live contract check confirmed the exact health payload, real operator records and six served assets identical to the archive. All six package tests passed in WSL, and both archives reproduced byte-for-byte from the Git export. The responsive checks used browser viewports for iPhone and iPad sizes.
+
 ## Related
 
 - [Telemetry window](../designs/002-telemetry-window.md)
