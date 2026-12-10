@@ -27,6 +27,7 @@ jobs:
           npm run build
           node --check app/public/telemetry.js
           node --check app/public/operator-logs.js
+          node --test tests/vos-log-reader.test.mjs
           git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
       - name: Test the release packager
         run: python3 -m unittest discover -s tests

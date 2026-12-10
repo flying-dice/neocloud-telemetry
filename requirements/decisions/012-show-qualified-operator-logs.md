@@ -5,7 +5,9 @@ decided_on: 2026-12-10
 
 # Show qualified operator logs on NeoCloud
 
-The Fleet build opens Logs and offers an explicit Traces Unavailable view. It reads only the current node's operator app index and per-app logs, using the same-origin operator session. The published app health response remains `{ "status": "ok", "logs": "operator-api", "traces": "unavailable" }`. Trace, span, sample probe and agent stories await a qualified provider. Log fields and copy follow the node record, so Written By means the app that produced the line. The client adds the writer from the endpoint and formats its Unix-second timestamp as UTC with milliseconds.
+The Fleet build opens Logs and offers an explicit Traces Unavailable view. On the private VOS deployment it loads the approved app index and logs using the same-origin Fleet log reader. The browser needs no access code. A standalone deployment with no reader continues to use the same-origin operator API. The app health response remains `{ "status": "ok", "logs": "operator-api", "traces": "unavailable" }`. Trace, span, sample probe and agent stories await a qualified provider. Log fields and copy follow the node record, so Written By means the app that produced the line. The client adds the writer from the endpoint and formats its Unix-second timestamp as UTC with milliseconds.
+
+- The log reader's writer index and per-writer logs load without a browser credential. A 404 from the log reader's writer index selects the standalone operator API. Other failures stay on the reader and show recovery controls.
 
 ## Fleet acceptance criteria
 

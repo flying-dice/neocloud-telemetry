@@ -2,6 +2,7 @@ const capacity = 300;
 const readLimit = capacity + 1;
 const timeout = 10000;
 const writerConcurrency = 6;
+const fleetReader = '/apps/telemetry/log-reader';
 
 export const levels = ['trace', 'debug', 'info', 'warn', 'error'];
 
@@ -34,16 +35,27 @@ async function read(path, signal) {
 }
 
 async function readWriters(signal) {
-  const { apps } = await read('/api/apps', signal);
+  let source;
+  let gateway = fleetReader;
+  try {
+    source = await read(gateway + '/writers', signal);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    gateway = null;
+    source = await read('/api/apps', signal);
+  }
+  const { apps } = source;
   if (!apps || Array.isArray(apps) || typeof apps !== 'object' ||
       Object.entries(apps).some(([app, revision]) => !/^[a-z0-9][a-z0-9-]*$/.test(app) || typeof revision !== 'string')) {
     throw new ReadError(502);
   }
-  return Object.keys(apps).sort();
+  return { apps: Object.keys(apps).sort(), gateway };
 }
 
-async function readLogs(app, cursor, signal) {
-  const path = '/api/apps/' + encodeURIComponent(app) + '/logs?after=' + cursor + '&limit=' + readLimit;
+async function readLogs(app, cursor, gateway, signal) {
+  const writer = encodeURIComponent(app);
+  const endpoint = gateway ? gateway + '/logs/' + writer : '/api/apps/' + writer + '/logs';
+  const path = endpoint + '?after=' + cursor + '&limit=' + readLimit;
   const { lines } = await read(path, signal);
   if (!Array.isArray(lines) || lines.length > readLimit ||
       lines.some(line => !line || !Number.isSafeInteger(line.id) || line.id < 1 ||
@@ -110,7 +122,7 @@ export class OperatorLogs {
     const failures = [];
     let successes = 0;
     try {
-      const apps = await readWriters(signal);
+      const { apps, gateway } = await readWriters(signal);
       if (!current()) return;
       this.failure = '';
       for (const app of this.writers) {
@@ -122,7 +134,7 @@ export class OperatorLogs {
       for (let offset = 0; current() && offset < apps.length; offset += writerConcurrency) {
         await Promise.all(apps.slice(offset, offset + writerConcurrency).map(async app => {
           try {
-            const lines = await readLogs(app, this.#cursors.get(app) ?? 0, signal);
+            const lines = await readLogs(app, this.#cursors.get(app) ?? 0, gateway, signal);
             if (!current()) return;
             if (lines.length) {
               this.#cursors.set(app, Math.max(...lines.map(line => line.id)));
