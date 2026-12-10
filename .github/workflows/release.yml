@@ -17,14 +17,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Check the web entry point
-        run: node --check app/public/telemetry.js
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Verify requirements and browser source
+        run: |
+          python3 -I scripts/check_links.py requirements
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node --check app/public/telemetry.js
+          node --check app/public/operator-logs.js
+          git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
       - name: Test the release packager
         run: python3 -m unittest discover -s tests
-      - name: Build the app archive
+      - name: Fetch the pinned Linux packaging CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL https://github.com/flying-dice/neoc/releases/download/v0.4.0-alpha.2/neoc-x86_64-unknown-linux-gnu -o neoc
+          echo '6b0840c21e73bf29e868f3c9cf2e9a1f5de8a90fc727f3e46badb45c22534dd4  neoc' | sha256sum --check --strict
+          chmod +x neoc
+      - name: Build the source and sealed archives
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-ci' }}
-        run: python3 scripts/package_release.py "$TAG" "$RUNNER_TEMP"
+        run: |
+          for dir in "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"; do
+            python3 scripts/package_release.py "$TAG" "$dir"
+            python3 scripts/package_sealed.py "$TAG" "$dir" --neoc "$RUNNER_TEMP/neoc"
+          done
+          diff -r "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
 
   publish:
     if: github.ref_type == 'tag'
@@ -40,6 +60,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Fetch the pinned Linux packaging CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL https://github.com/flying-dice/neoc/releases/download/v0.4.0-alpha.2/neoc-x86_64-unknown-linux-gnu -o neoc
+          echo '6b0840c21e73bf29e868f3c9cf2e9a1f5de8a90fc727f3e46badb45c22534dd4  neoc' | sha256sum --check --strict
+          chmod +x neoc
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,15 +73,17 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           archive=$(python3 scripts/package_release.py "$tag" "$RUNNER_TEMP")
+          python3 scripts/package_sealed.py "$tag" "$RUNNER_TEMP" --neoc "$RUNNER_TEMP/neoc"
+          sealed="$RUNNER_TEMP/telemetry-${tag#v}-linux_x64.app.ntar"
           if release=$(gh release view "$tag" --json isDraft,assets); then
             if jq -e '.isDraft' <<<"$release" >/dev/null; then
-              gh release upload "$tag" "$archive" --clobber
+              gh release upload "$tag" "$archive" "$sealed" --clobber
               gh release edit "$tag" --draft=false
             else
-              jq -e --arg name "$(basename "$archive")" 'any(.assets[]; .name == $name)' <<<"$release" >/dev/null
+              jq -e --arg source "$(basename "$archive")" --arg sealed "$(basename "$sealed")" '([.assets[].name] | index($source)) and ([.assets[].name] | index($sealed))' <<<"$release" >/dev/null
             fi
             exit
           fi
           flags=()
           if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" "$archive" --verify-tag "${flags[@]}" --title "$tag" --notes "NeoCloud release archive: $(basename "$archive")"
+          gh release create "$tag" "$archive" "$sealed" --verify-tag "${flags[@]}" --title "$tag" --notes "See the README for the Telemetry capability and permissions. Archive: $(basename "$archive")"

@@ -7,6 +7,8 @@ status: "DRAFT"
 
 Telemetry is where a developer or operator reads what the platform recorded about app activity: the calls apps made, step by step, and the log lines written around them.
 
+The [Fleet operator logs decision](decisions/012-show-qualified-operator-logs.md) defines the qualified NeoCloud build and its acceptance criteria. The trace, probe and agent stories below describe future capability.
+
 ## Objective
 
 Let a person see what happened and why something failed, quickly and without leaving the window. Give agents a bounded, read-only way to do the same.
@@ -42,6 +44,8 @@ Grounded in a brief written from a read of the current app, done at the user's r
 ## Designs
 
 - [Approved iPhone design](designs/images/approved-os27-iphone.png) and [approved iPad design](designs/images/approved-os27-ipad.png)
+- Fleet iPad captures of the live operator logs in [light](designs/images/telemetry-fleet-ipad-light.png) and [dark](designs/images/telemetry-fleet-ipad-dark.png) appearance.
+- Fleet iPhone captures of the same installed app in [light](designs/images/telemetry-fleet-iphone-light.png) and [dark](designs/images/telemetry-fleet-iphone-dark.png) appearance.
 
 - [Agent telemetry](designs/001-agent-telemetry.md) (API proposal; nothing of it exists for agents today)
 - [Telemetry window](designs/002-telemetry-window.md) (UI; Swift prototype in [prototype/Telemetry.swift](prototype/Telemetry.swift))

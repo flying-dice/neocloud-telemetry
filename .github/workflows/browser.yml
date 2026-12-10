@@ -1,0 +1,77 @@
+name: Telemetry browser acceptance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  seal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the pinned Fleet assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Seal the browser acceptance release
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL https://github.com/flying-dice/neoc/releases/download/v0.4.0-alpha.2/neoc-x86_64-unknown-linux-gnu -o neoc
+          echo '6b0840c21e73bf29e868f3c9cf2e9a1f5de8a90fc727f3e46badb45c22534dd4  neoc' | sha256sum --check --strict
+          chmod +x neoc
+          python3 "$GITHUB_WORKSPACE/scripts/package_sealed.py" v0.0.0-ci "$RUNNER_TEMP" --neoc "$RUNNER_TEMP/neoc"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: telemetry-browser-release
+          path: ${{ runner.temp }}/telemetry-0.0.0-ci-linux_x64.app.ntar
+          if-no-files-found: error
+          retention-days: 7
+
+  browser:
+    needs: seal
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: chromium
+            install-flags: --with-deps
+          - os: macos-15-intel
+            browser: webkit
+            install-flags: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: telemetry-browser-release
+          path: ${{ runner.temp }}/telemetry-release
+      - name: Extract the sealed public assets
+        run: |
+          cd "$RUNNER_TEMP/telemetry-release"
+          tar -xf telemetry-0.0.0-ci-linux_x64.app.ntar
+      - name: Install Playwright and browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/telemetry-browser"
+          "$RUNNER_TEMP/telemetry-browser/bin/python" -m pip install -r tests/browser/requirements.txt
+          "$RUNNER_TEMP/telemetry-browser/bin/python" -m playwright install ${{ matrix.install-flags }} "${{ matrix.browser }}"
+      - name: Exercise Telemetry logs and read-only states
+        run: |
+          "$RUNNER_TEMP/telemetry-browser/bin/python" -B tests/browser/check_telemetry.py --browser "${{ matrix.browser }}" \
+            --public-dir "$RUNNER_TEMP/telemetry-release/public"

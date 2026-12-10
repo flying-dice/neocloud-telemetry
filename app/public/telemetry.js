@@ -1,119 +1,308 @@
-const detailPage = `<div class="page" data-name="detail">
-  <div class="navbar"><div class="navbar-bg"></div><div class="navbar-inner"><div class="left"><a href="#" class="link back">Back</a></div><div class="title">Log</div></div></div>
-  <div class="page-content details-view"></div></div>`;
-const f7 = new Framework7({ el: "#app", theme: "ios", darkMode: "auto", routes: [{ path: "/log/", content: detailPage }] });
-const view = f7.views.create(".view-main", { url: "/" });
-const $ = selector => document.querySelector(selector);
-const escape = text => String(text ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-const logs = new Map();
-const cursors = new Map();
-let selected = null;
-let inFlight = false;
-const maximum = 300;
+import './uikit.js';
+import { OperatorLogs, levels, logKey } from './operator-logs.js';
 
-async function readControl(path) {
-  const response = await fetch(path, { method: "GET", credentials: "same-origin", cache: "no-store" });
-  if (response.status === 401 || response.status === 403) throw new Error("This operator session cannot read the control API.");
-  if (!response.ok) throw new Error("The node couldn’t return its logs.");
-  return response.json();
+const byId = id => document.getElementById(id);
+const workspace = byId('workspace');
+const columns = workspace.querySelector('.columns');
+const list = byId('log-list');
+const listScroll = byId('list-scroll');
+const search = byId('log-search');
+const severity = byId('severity-filter');
+const writer = byId('writer-filter');
+const detail = byId('log-detail');
+const copy = byId('copy-details');
+const wide = matchMedia('(min-width: 900px)');
+const compact = matchMedia('(max-width: 699px)');
+const store = new OperatorLogs(render);
+const rows = new Map();
+let view = 'logs';
+let selection = null;
+let renderedSelection;
+let copyTimer;
+let copyGeneration = 0;
+let pollTimer;
+let availableWriters = '';
+let restoreListScroll = 0;
+
+const titleCase = value => value[0].toUpperCase() + value.slice(1);
+const timestamp = line => new Date(line.at * 1000).toISOString();
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
 }
 
-function dayTime(value) {
-  const d = new Date(value);
-  return Number.isNaN(d.valueOf()) ? "" : d.toLocaleString();
+function timeFor(line, compactTime) {
+  const iso = timestamp(line);
+  const time = element('time', compactTime ? iso.slice(11, 23) : iso.replace('T', ' ').replace('Z', ' UTC'));
+  time.dateTime = iso;
+  if (compactTime) time.title = iso.replace('T', ' ').replace('Z', ' UTC');
+  return time;
 }
-function ordered() {
-  return [...logs.values()].sort((a,b) => new Date(b.at).valueOf() - new Date(a.at).valueOf() || b.id - a.id);
+
+function createRow(line) {
+  const item = document.createElement('li');
+  const row = element('button', '', 'log-row');
+  row.type = 'button';
+  row.tabIndex = 0;
+  row.dataset.testid = 'log-row';
+  row.dataset.logId = line.id;
+  row.dataset.writer = line.app;
+  row.dataset.level = line.level;
+  const meta = element('span', '', 'row-meta');
+  meta.append(element('span', titleCase(line.level), 'level'), ' · ', line.app);
+  row.append(element('span', line.message, 'row-message'), meta, timeFor(line, true));
+  row.addEventListener('click', () => {
+    restoreListScroll = listScroll.scrollTop;
+    selection = logKey(line);
+    workspace.dataset.screen = 'detail';
+    resetCopy();
+    render();
+    if (compact.matches) byId('detail-title').focus();
+  });
+  item.append(row);
+  return item;
 }
+
+function syncRows(records) {
+  const oldScroll = listScroll.scrollTop;
+  const position = listScroll.getBoundingClientRect().top;
+  const anchor = oldScroll > 0
+    ? Array.from(list.children).find(item => item.getBoundingClientRect().bottom > position)
+    : undefined;
+  const anchorTop = anchor?.getBoundingClientRect().top;
+  announceRead();
+  const visibleKeys = new Set(records.map(logKey));
+  for (const [key, item] of rows) {
+    if (visibleKeys.has(key)) continue;
+    item.remove();
+    rows.delete(key);
+  }
+  let cursor = list.firstElementChild;
+  for (const line of records) {
+    const key = logKey(line);
+    let item = rows.get(key);
+    if (!item) {
+      item = createRow(line);
+      rows.set(key, item);
+    }
+    if (key === selection) item.firstElementChild.setAttribute('aria-current', 'true');
+    else item.firstElementChild.removeAttribute('aria-current');
+    if (item === cursor) cursor = cursor.nextElementSibling;
+    else list.insertBefore(item, cursor);
+  }
+  if (anchor?.isConnected) listScroll.scrollTop += anchor.getBoundingClientRect().top - anchorTop;
+  else listScroll.scrollTop = oldScroll;
+}
+
+function syncWriters() {
+  const identity = store.writers.join(',');
+  if (identity === availableWriters) return;
+  availableWriters = identity;
+  const previous = writer.value;
+  writer.replaceChildren(new Option('All', ''), ...store.writers.map(app => new Option(app, app)));
+  writer.value = store.writers.includes(previous) ? previous : '';
+}
+
+function announceRead() {
+  const banner = byId('read-banner');
+  const status = byId('read-status');
+  const failure = store.failure || (store.unavailable.length
+    ? 'Could not read logs from ' + store.unavailable.join(', ') + '.'
+    : '');
+  banner.hidden = !failure;
+  const message = failure && !store.records.length && !store.ready ? 'Telemetry Unavailable. ' + failure : failure;
+  if (status.textContent !== message) status.textContent = message;
+  byId('retry').textContent = !store.ready && !store.records.length ? 'Try Again' : 'Retry';
+}
+
+function renderList() {
+  const query = search.value.trim().toLocaleLowerCase();
+  const minimum = levels.indexOf(severity.value);
+  const filtered = store.records.filter(line =>
+    levels.indexOf(line.level) >= minimum &&
+    (!writer.value || line.app === writer.value) &&
+    (line.message.toLocaleLowerCase().includes(query) || line.app.toLocaleLowerCase().includes(query)));
+  const count = byId('logs-count');
+  const total = store.records.length;
+  const bounded = store.truncated && total === 300;
+  const incomplete = Boolean(store.failure || store.unavailable.length);
+  count.hidden = !total && (!store.ready || incomplete);
+  count.textContent = bounded ? filtered.length + ' of 300+ Logs'
+    : (filtered.length === total ? '' : filtered.length + ' of ') + total + ' Logs';
+  syncRows(filtered);
+  const state = byId('list-state');
+  state.hidden = Boolean(filtered.length || (incomplete && !total && !store.loading));
+  if (state.hidden) {
+    state.replaceChildren();
+  } else if (total) {
+    const description = 'Show ' + titleCase(severity.value) + ' and above, written by ' +
+      (writer.value || 'all apps') + (query ? ', matching “' + search.value.trim() + '”' : '') + '.';
+    state.replaceChildren(element('h2', 'No Matching Logs'), element('p', description));
+  } else if (store.ready && !incomplete) {
+    state.replaceChildren(element('h2', 'No Logs'), element('p', 'The node returned no records from its apps.'));
+  } else if (!state.querySelector('.spinner')) {
+    const spinner = element('span', '', 'spinner');
+    spinner.setAttribute('aria-hidden', 'true');
+    state.replaceChildren(spinner, element('p', 'Reading what was recorded'));
+  }
+}
+
+function resetCopy() {
+  copyGeneration += 1;
+  clearTimeout(copyTimer);
+  byId('copy-banner').hidden = true;
+  byId('copy-status').textContent = '';
+  byId('copy-retry').hidden = true;
+}
+
+function renderDetail() {
+  const line = store.records.find(item => logKey(item) === selection);
+  const gone = Boolean(selection && !line);
+  const identity = line ?? (gone ? selection : null);
+  if (renderedSelection === identity) return;
+  renderedSelection = identity;
+  resetCopy();
+  copy.hidden = !line;
+  if (!line) {
+    detail.className = 'empty';
+    detail.removeAttribute('data-level');
+    detail.replaceChildren(
+      element('h3', gone ? 'Log unavailable' : 'Select a Log'),
+      element('p', gone ? 'This log is no longer available.' : 'Choose a log to read its details.'));
+    return;
+  }
+  detail.className = 'record';
+  detail.dataset.level = line.level;
+  const facts = element('dl', '');
+  for (const [label, value] of [['Written By', line.app], ['Node', line.node], ['Revision', line.revision], ['Log ID', line.id]]) {
+    const item = element('div', '');
+    item.append(element('dt', label), element('dd', value));
+    facts.append(item);
+  }
+  byId('detail-scroll').scrollTop = 0;
+  detail.replaceChildren(
+    element('h3', titleCase(line.level), 'level'),
+    element('p', line.message, 'record-message'),
+    timeFor(line, false),
+    facts);
+}
+
 function render() {
-  const search = $("#search").value.trim().toLowerCase();
-  const writer = $("#writer").value;
-  const level = $("#level").value;
-  const candidates = ordered().filter(line => (
-    (!writer || writer === line.writer) &&
-    (!level || level === line.level.toUpperCase()) &&
-    `${line.message} ${line.writer} ${line.level}`.toLowerCase().includes(search)
-  ));
-  const items = candidates.map(line => `<li><a href="#" class="item-link item-content" data-key="${escape(line.key)}">
-    <span class="item-inner"><span class="item-title-row"><span class="item-title">${escape(line.message)}</span>
-      <span class="item-after">${escape(line.level.toUpperCase())}</span></span>
-      <span class="item-text">${escape(line.writer)} · ${escape(dayTime(line.at))}</span>
-    </span></a></li>`).join("");
-  $(".logs-count").textContent = `Showing ${candidates.length} of ${logs.size} loaded logs`;
-  $(".logs-list").innerHTML = items ? `<ul>${items}</ul>` : '<div class="block">No matching logs.</div>';
-  for (const detail of document.querySelectorAll(".details-view")) {
-    const key = selected?.key || "";
-    if (detail.dataset.logKey === key) continue;
-    detail.dataset.logKey = key;
-    detail.innerHTML = selected ? `<div class="block-title block-title-large">${escape(selected.writer)}</div>
-      <div class="list list-strong-ios list-inset-ios"><ul>
-        <li class="item-content"><div class="item-inner"><div class="item-title">Level</div><div class="item-after">${escape(selected.level)}</div></div></li>
-        <li class="item-content"><div class="item-inner"><div class="item-title">Time</div><div class="item-after">${escape(dayTime(selected.at))}</div></div></li>
-        <li class="item-content"><div class="item-inner"><div class="item-title">Node</div><div class="item-after">${escape(selected.node)}</div></div></li>
-      </ul></div>
-      <div class="block-title">Message</div><div class="block block-strong block-inset"><code class="log-detail-code">${escape(selected.message)}</code></div>
-      <div class="block"><button type="button" class="button button-tonal" data-action="copy-details">Copy Details</button><span class="details-state" role="status"></span></div>`
-      : '<div class="empty"><h2>Select a Log</h2><p>Choose a log to inspect its details.</p></div>';
+  if (selection && !store.writers.includes(selection.split(':')[0])) {
+    selection = null;
+    restoreListScroll = 0;
+    if (workspace.dataset.screen === 'detail') workspace.dataset.screen = view;
   }
+  syncWriters();
+  renderList();
+  renderDetail();
 }
-async function refresh() {
-  if (inFlight || document.hidden) return;
-  inFlight = true;
+
+function setSidebar(open) {
+  workspace.dataset.sidebar = open ? 'open' : 'closed';
+  byId('sidebar-toggle').setAttribute('aria-expanded', String(open));
+  byId('scrim').hidden = !open;
+  columns.inert = open;
+}
+
+function navigate(next) {
+  if (view !== next) {
+    search.value = '';
+    selection = null;
+    resetCopy();
+    listScroll.scrollTop = 0;
+  }
+  view = next;
+  workspace.dataset.screen = view;
+  const traces = view === 'traces';
+  byId('nav-traces').toggleAttribute('aria-current', traces);
+  byId('nav-logs').toggleAttribute('aria-current', !traces);
+  byId(traces ? 'nav-traces' : 'nav-logs').setAttribute('aria-current', 'page');
+  byId('list-title').textContent = traces ? 'Traces' : 'Logs';
+  byId('refresh').hidden = traces;
+  byId('logs-content').hidden = traces;
+  byId('traces-state').hidden = !traces;
+  setSidebar(false);
+  render();
+  byId('list-title').focus();
+}
+
+async function copyRecord() {
+  const line = store.records.find(item => logKey(item) === selection);
+  if (!line) return;
+  resetCopy();
+  const generation = copyGeneration;
+  let success = true;
   try {
-    const source = await readControl("/api/apps");
-    const writers = Object.keys(source.apps || {}).sort();
-    const active = $("#writer").value;
-    $("#writer").innerHTML = '<option value="">All apps</option>' + writers.map(name => `<option value="${escape(name)}">${escape(name)}</option>`).join("");
-    $("#writer").value = writers.includes(active) ? active : "";
-    let refused = 0;
-    for (let start = 0; start < writers.length; start += 6) {
-      await Promise.all(writers.slice(start,start+6).map(async writer => {
-        try {
-          const after = cursors.get(writer) || 0;
-          const response = await readControl(`/api/apps/${encodeURIComponent(writer)}/logs?after=${after}&limit=300`);
-          for (const line of response.lines || []) {
-            const key = `${writer}:${line.id}`;
-            logs.set(key, { ...line, writer, key });
-            cursors.set(writer, Math.max(cursors.get(writer) || 0, line.id));
-          }
-        } catch (error) { refused++; }
-      }));
-    }
-    for (const line of ordered().slice(maximum)) logs.delete(line.key);
-    $(".logs-error").textContent = refused ? `Couldn’t read logs from ${refused} ${refused === 1 ? "app" : "apps"}.` : "";
-    $("#retry").hidden = !refused;
-  } catch (error) {
-    $(".logs-error").textContent = error.message;
-    $("#retry").hidden = false;
-  } finally {
-    inFlight = false;
-    render();
+    await navigator.clipboard.writeText(JSON.stringify(line, null, 2));
+  } catch {
+    success = false;
   }
+  if (generation !== copyGeneration) return;
+  const banner = byId('copy-banner');
+  banner.dataset.success = String(success);
+  banner.hidden = false;
+  byId('copy-status').textContent = success
+    ? '✓ Copied' : 'The clipboard did not take it: this window may not write to it.';
+  byId('copy-retry').hidden = success;
+  if (success) copyTimer = setTimeout(resetCopy, 3000);
 }
-$("#search").addEventListener("input", render);
-$("#writer").addEventListener("change", render);
-$("#level").addEventListener("change", render);
-$("#retry").addEventListener("click", refresh);
-document.addEventListener("click", async event => {
-  const link = event.target.closest("[data-key]");
-  if (link) {
-    event.preventDefault();
-    selected = logs.get(link.dataset.key);
-    if (matchMedia("(max-width:899px)").matches) view.router.navigate("/log/");
-    render();
+
+function refresh() {
+  clearTimeout(pollTimer);
+  if (document.hidden) {
+    store.pause();
+    return;
   }
-  const copy = event.target.closest('[data-action="copy-details"]');
-  if (copy && selected) {
-    const feedback = copy.parentElement.querySelector(".details-state");
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(selected, null, 2));
-      feedback.textContent = "Copied details.";
-    } catch (error) {
-      feedback.textContent = "Couldn’t copy details.";
-    }
-  }
+  void store.refresh();
+  pollTimer = setTimeout(refresh, 5000);
+}
+
+search.addEventListener('input', renderList);
+severity.addEventListener('change', renderList);
+writer.addEventListener('change', renderList);
+byId('refresh').addEventListener('click', refresh);
+byId('retry').addEventListener('click', refresh);
+copy.addEventListener('click', copyRecord);
+byId('copy-retry').addEventListener('click', copyRecord);
+byId('nav-logs').addEventListener('click', () => navigate('logs'));
+byId('nav-traces').addEventListener('click', () => navigate('traces'));
+byId('sidebar-toggle').addEventListener('click', () => {
+  setSidebar(true);
+  byId('sidebar-close').focus();
 });
-f7.on("pageAfterIn", render);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-setInterval(refresh, 5000);
+function closeSidebar() {
+  setSidebar(false);
+  byId('sidebar-toggle').focus();
+}
+byId('sidebar-close').addEventListener('click', closeSidebar);
+byId('scrim').addEventListener('click', closeSidebar);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && workspace.dataset.sidebar === 'open') closeSidebar();
+});
+wide.addEventListener('change', () => {
+  if (wide.matches) setSidebar(false);
+});
+byId('detail-back').addEventListener('click', () => {
+  workspace.dataset.screen = 'logs';
+  resetCopy();
+  listScroll.scrollTop = restoreListScroll;
+  (rows.get(selection)?.firstElementChild ?? byId('list-title')).focus({ preventScroll: true });
+});
+document.addEventListener('visibilitychange', refresh);
+window.addEventListener('online', refresh);
+window.addEventListener('pagehide', () => {
+  clearTimeout(pollTimer);
+  store.clear();
+  selection = null;
+  search.value = '';
+  workspace.dataset.screen = view;
+  render();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) refresh();
+});
 refresh();

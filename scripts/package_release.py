@@ -2,6 +2,7 @@
 """Package the runtime files of an app into a NeoCloud release asset."""
 
 import argparse
+import gzip
 import io
 import json
 from pathlib import Path
@@ -47,13 +48,21 @@ def package(source: Path, tag: str, output: Path) -> Path:
     encoded = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     output.mkdir(parents=True, exist_ok=True)
     archive = (output / f"{app}-{version}.tar.gz").resolve()
-    with tarfile.open(archive, "w:gz") as release:
-        header = tarfile.TarInfo("neocloud.json")
-        header.size = len(encoded)
-        release.addfile(header, io.BytesIO(encoded))
+    with (
+        archive.open("wb") as stream,
+        gzip.GzipFile(fileobj=stream, filename="", mode="wb", mtime=0) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as release,
+    ):
+        add_file(release, "neocloud.json", encoded)
         for name, path in files.items():
-            release.add(path, arcname=name, recursive=False)
+            add_file(release, name, path.read_bytes())
     return archive
+
+
+def add_file(archive: tarfile.TarFile, name: str, data: bytes) -> None:
+    header = tarfile.TarInfo(name)
+    header.size = len(data)
+    archive.addfile(header, io.BytesIO(data))
 
 
 def main():

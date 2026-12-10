@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
@@ -44,6 +45,23 @@ class ReleasePackageTests(unittest.TestCase):
         with tarfile.open(package(self.app, "v1.0.0", self.output)) as bundle:
             self.assertIn("server/entry.lua", bundle.getnames())
             self.assertIn("main.luau", bundle.getnames())
+
+    def test_archive_bytes_ignore_source_mtime_and_output_path(self):
+        first = package(self.app, "v1.0.0", self.output).read_bytes()
+        os.utime(self.app / "main.luau", (100, 200))
+        second = package(self.app, "v1.0.0", self.root / "another-output").read_bytes()
+        self.assertEqual(first, second)
+
+    def test_telemetry_release_has_only_runtime_assets_and_existing_permissions(self):
+        source = Path(__file__).resolve().parents[1] / "app"
+        with tarfile.open(package(source, "v1.0.0", self.output)) as bundle:
+            self.assertEqual(set(bundle.getnames()), {
+                "neocloud.json", "main.luau", "public/index.html", "public/telemetry.css",
+                "public/telemetry.js", "public/operator-logs.js", "public/uikit.js", "public/uikit-notices.txt",
+            })
+            manifest = json.load(bundle.extractfile("neocloud.json"))
+            self.assertEqual(manifest["apis"], ["neocloud:http"])
+            self.assertEqual(manifest["resource_allowlist"], ["kv://apps/registry"])
 
     def test_invalid_tag_name_or_entry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "version tag"):

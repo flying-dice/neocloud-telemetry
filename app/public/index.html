@@ -2,73 +2,117 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
   <title>Telemetry</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/framework7@9.4.0/framework7-bundle.min.css">
-  <style>
-    :root { --f7-theme-color:#4a3dac; }
-    .telemetry-body { display:grid; grid-template-columns:minmax(0,1fr); }
-    .telemetry-sidebar { display:none; }
-    .telemetry-detail { display:none; }
-    .empty { padding:11vh 20px; text-align:center; }
-    .empty h2 { font-size:21px; }
-    .logs-list .item-title { white-space:normal; overflow-wrap:anywhere; }
-    .logs-list .item-after { align-self:flex-start; }
-    .logs-list .item-text { color:light-dark(#525665,#c3c4ce); }
-    .error-message { color:light-dark(#a61730,#ff8794); }
-    .log-detail-code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; user-select:text; }
-    .details-state:empty, .logs-error:empty { display:none; }
-    @media(min-width:900px) {
-      .telemetry-body { grid-template-columns:176px minmax(270px,.85fr) minmax(300px,1.15fr); }
-      .telemetry-sidebar, .telemetry-detail { display:block; border-inline-end:1px solid var(--f7-list-border-color); }
-      .telemetry-detail { border-inline-start:1px solid var(--f7-list-border-color); }
-    }
-  </style>
+  <style>body{margin:0} [hidden]{display:none!important} ui-window:not(:defined){display:block}</style>
+  <link id="styles" rel="stylesheet">
+  <script>
+    const appBase = new URL(location.pathname.replace(/\/?$/, '/'), location.origin);
+    document.getElementById('styles').href = new URL('telemetry.css', appBase);
+  </script>
 </head>
 <body>
-<div id="app">
-  <div class="view view-main">
-    <div class="page" data-name="home">
-      <div class="navbar"><div class="navbar-bg"></div><div class="navbar-inner"><div class="title">Telemetry</div></div></div>
-      <div class="page-content telemetry-body">
-        <aside class="telemetry-sidebar" aria-label="Telemetry views">
-          <div class="list list-strong-ios list-inset-ios"><ul>
-            <li><a href="#traces" class="list-button tab-link">Traces</a></li>
-            <li><a href="#logs" class="list-button tab-link tab-link-active">Logs</a></li>
-          </ul></div>
-        </aside>
-        <main>
-          <div class="block"><div class="segmented segmented-strong">
-            <a href="#traces" class="button tab-link">Traces</a>
-            <a href="#logs" class="button tab-link tab-link-active">Logs</a>
-          </div></div>
-          <div class="tabs">
-            <section id="traces" class="tab">
-              <div class="empty"><h2>Trace Timeline Unavailable</h2><p>This NeoCloud node exposes app logs. A trace-reading API is needed to display spans and timelines.</p></div>
-            </section>
-            <section id="logs" class="tab tab-active" aria-label="Logs">
-              <div class="list list-strong-ios list-inset-ios list-dividers-ios"><ul>
-                <li class="item-content item-input"><div class="item-inner">
-                  <div class="item-input-wrap"><input type="search" id="search" placeholder="Find a log" aria-label="Find a log"></div>
-                </div></li>
-                <li class="item-content item-input"><div class="item-inner"><label class="item-label" for="writer">Writer</label>
-                  <div class="item-input-wrap"><select id="writer"><option value="">All apps</option></select></div>
-                </div></li>
-                <li class="item-content item-input"><div class="item-inner"><label class="item-label" for="level">Level</label>
-                  <div class="item-input-wrap"><select id="level"><option value="">All levels</option><option>INFO</option><option>WARN</option><option>ERROR</option><option>DEBUG</option><option>TRACE</option></select></div>
-                </div></li>
-              </ul></div>
-              <p class="block logs-error error-message" role="status"></p>
-              <div class="block"><button type="button" id="retry" class="button button-tonal" hidden>Retry</button><p class="logs-count" role="status"></p></div>
-              <div class="list media-list list-strong-ios list-inset-ios list-dividers-ios logs-list"></div>
-            </section>
+  <ui-window draws-system-chrome="false" tint-color="var(--accent)">
+    <div class="workspace" id="workspace" data-screen="logs" data-testid="workspace">
+      <aside id="sidebar" data-testid="sidebar" aria-labelledby="sidebar-title">
+        <header class="bar">
+          <button id="sidebar-close" class="round lead" type="button" aria-label="Close sidebar" tabindex="0">
+            <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view>
+          </button>
+          <h2 id="sidebar-title" tabindex="-1">Telemetry</h2>
+        </header>
+        <nav aria-label="Activity">
+          <h3>Activity</h3>
+          <button id="nav-traces" data-testid="nav-traces" type="button" tabindex="0">
+            <ui-image-view image="circles-three" aria-hidden="true"></ui-image-view> Traces
+          </button>
+          <button id="nav-logs" data-testid="nav-logs" type="button" aria-current="page" tabindex="0">
+            <ui-image-view image="list-bullets" aria-hidden="true"></ui-image-view> Logs
+          </button>
+        </nav>
+        <p class="retention"><ui-image-view image="info" aria-hidden="true"></ui-image-view> Log retention is set by the node.</p>
+      </aside>
+      <div id="scrim" aria-hidden="true" hidden></div>
+      <main class="columns">
+        <section id="logs-pane" data-testid="logs-pane" aria-labelledby="list-title">
+          <header class="bar">
+            <button id="sidebar-toggle" class="round lead" type="button" aria-label="Show sidebar" aria-controls="sidebar" aria-expanded="false" data-testid="sidebar-toggle" tabindex="0">
+              <ui-image-view image="sidebar-simple" aria-hidden="true"></ui-image-view>
+            </button>
+            <h1 id="list-title" tabindex="-1">Logs</h1>
+            <button id="refresh" class="round trail" type="button" aria-label="Refresh logs" data-testid="refresh" tabindex="0">
+              <ui-image-view image="arrow-clockwise" aria-hidden="true"></ui-image-view>
+            </button>
+          </header>
+          <div class="pane-scroll" id="list-scroll">
+            <div id="logs-content">
+              <div class="filters">
+                <label class="search">
+                  <ui-image-view image="magnifying-glass" aria-hidden="true"></ui-image-view>
+                  <input id="log-search" data-testid="log-search" type="search" placeholder="Find a log" aria-label="Find a log" autocomplete="off" tabindex="0">
+                </label>
+                <div class="selects">
+                  <div class="filter-field">
+                    <label for="severity-filter">Show</label>
+                    <div class="picker">
+                      <select id="severity-filter" data-testid="severity-filter" tabindex="0">
+                        <option value="debug">Debug</option><option value="info" selected>Info</option>
+                        <option value="warn">Warn</option><option value="error">Error</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label for="writer-filter">Written By</label>
+                    <div class="picker">
+                      <select id="writer-filter" data-testid="writer-filter" tabindex="0"><option value="">All</option></select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div id="read-banner" class="notice" hidden>
+                <div id="read-status" data-testid="read-status" role="status"></div>
+                <button id="retry" data-testid="retry" type="button" tabindex="0">Retry</button>
+              </div>
+              <h2 id="logs-count" data-testid="logs-count" class="caption" hidden></h2>
+              <ul id="log-list" aria-label="Log records"></ul>
+              <div id="list-state" class="empty" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <p>Reading what was recorded</p>
+              </div>
+            </div>
+            <div id="traces-state" class="empty" data-testid="traces-unavailable" hidden>
+              <ui-image-view image="circles-three" aria-hidden="true"></ui-image-view>
+              <h2>Traces unavailable</h2>
+              <p>This node provides application logs.</p>
+            </div>
           </div>
-        </main>
-        <aside class="telemetry-detail details-view" aria-label="Log details"></aside>
-      </div>
+        </section>
+        <section id="detail-pane" data-testid="detail-pane" aria-labelledby="detail-title">
+          <header class="bar">
+            <button id="detail-back" data-testid="detail-back" class="round lead" type="button" aria-label="Back to Logs" tabindex="0">
+              <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view>
+            </button>
+            <h2 id="detail-title" tabindex="-1">Log</h2>
+            <button id="copy-details" data-testid="copy-details" class="round trail" type="button" aria-label="Copy Details" tabindex="0" hidden>
+              <ui-image-view image="copy" aria-hidden="true"></ui-image-view>
+            </button>
+          </header>
+          <div id="detail-scroll" class="pane-scroll">
+            <div id="copy-banner" class="notice" hidden>
+              <div id="copy-status" data-testid="copy-status" role="status"></div>
+              <button id="copy-retry" type="button" tabindex="0" hidden>Try Again</button>
+            </div>
+            <article id="log-detail" data-testid="log-detail" class="empty">
+              <h3>Select a Log</h3>
+              <p>Choose a log to read its details.</p>
+            </article>
+          </div>
+        </section>
+      </main>
     </div>
-  </div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/framework7@9.4.0/framework7-bundle.min.js"></script>
-<script type="module" src="./telemetry.js"></script>
-</body></html>
+  </ui-window>
+  <script type="module">import(new URL('telemetry.js', appBase));</script>
+</body>
+</html>
