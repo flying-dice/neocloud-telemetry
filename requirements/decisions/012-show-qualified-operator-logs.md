@@ -23,7 +23,9 @@ The qualified node returns app logs and their stable IDs through the operator AP
 
 ## Verification
 
-Passed on the sealed Linux x64 build from `ec306af7ea69cfd3d3de42ef786097a2d4131766` (SHA-256 `88345b2f931c227095b7a580c9d81c67273446f2c04e64684f64a2bb5917b768`). All 19 browser scenarios passed in Chromium and WebKit. Independent Windows Chrome and WebKit review exercised the deployed app with a same-origin operator gateway on a scratch NeoCloud node, including the locked state on direct access to the protected node. The live contract check confirmed the exact health payload, real operator records and six served assets identical to the archive. All six package tests passed in WSL, and both archives reproduced byte-for-byte from the Git export. The responsive checks used browser viewports for iPhone and iPad sizes.
+All 19 browser scenarios passed in Chromium and WebKit on the sealed Linux x64 build from `0e9cce06b6a9a79ba3f3026f34b36e1ee988fe5c` (SHA-256 `67265aafc512fdae8cd3aa253ebb8b7fe98e8b71c3308d8568523edb342a0da6`). Independent Windows Chrome and WebKit review exercised the deployed app through a same-origin operator gateway on a scratch NeoCloud node, including the locked state on direct access to the protected node. The live contract check confirmed the exact health payload, real operator records and six served assets identical to the archive. All six package tests passed in WSL, and both archives reproduced byte-for-byte from the Git export. The responsive checks used browser viewports for iPhone and iPad sizes.
+
+The first hosted macOS WebKit run measured the native filter pickers at 21 CSS pixels. The corrected build uses an explicit 44-pixel control box and a visible chevron while keeping native dropdown selection. Independent Windows Chrome and WebKit verification confirmed the accessible dropdown names, 44-pixel heights and tap targets at the edges. Verification on the hosted macOS runner is tracked in GitHub Actions. [First macOS WebKit run](https://github.com/flying-dice/neocloud-telemetry/actions/runs/48639850577/job/149486308172)
 
 ## Related
 
