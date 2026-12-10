@@ -7,6 +7,8 @@ status: "DRAFT"
 
 Telemetry is where a developer or operator reads what the platform recorded about app activity: the calls apps made, step by step, and the log lines written around them.
 
+The [Fleet operator logs decision](decisions/012-show-qualified-operator-logs.md) defines the qualified NeoCloud build and its acceptance criteria. The trace, probe and agent stories below describe future capability.
+
 ## Objective
 
 Let a person see what happened and why something failed, quickly and without leaving the window. Give agents a bounded, read-only way to do the same.
