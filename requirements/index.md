@@ -44,6 +44,8 @@ Grounded in a brief written from a read of the current app, done at the user's r
 ## Designs
 
 - [Approved iPhone design](designs/images/approved-os27-iphone.png) and [approved iPad design](designs/images/approved-os27-ipad.png)
+- Fleet iPad captures of the live operator logs in [light](designs/images/telemetry-fleet-ipad-light.png) and [dark](designs/images/telemetry-fleet-ipad-dark.png) appearance.
+- Fleet iPhone captures of the same installed app in [light](designs/images/telemetry-fleet-iphone-light.png) and [dark](designs/images/telemetry-fleet-iphone-dark.png) appearance.
 
 - [Agent telemetry](designs/001-agent-telemetry.md) (API proposal; nothing of it exists for agents today)
 - [Telemetry window](designs/002-telemetry-window.md) (UI; Swift prototype in [prototype/Telemetry.swift](prototype/Telemetry.swift))
