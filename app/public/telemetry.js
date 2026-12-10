@@ -69,7 +69,9 @@ function createRow(line) {
 function syncRows(records) {
   const oldScroll = listScroll.scrollTop;
   const position = listScroll.getBoundingClientRect().top;
-  const anchor = oldScroll && Array.from(list.children).find(item => item.getBoundingClientRect().bottom > position);
+  const anchor = oldScroll > 0
+    ? Array.from(list.children).find(item => item.getBoundingClientRect().bottom > position)
+    : undefined;
   const anchorTop = anchor?.getBoundingClientRect().top;
   const visibleKeys = new Set(records.map(logKey));
   for (const [key, item] of rows) {
