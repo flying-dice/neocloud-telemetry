@@ -8,7 +8,7 @@
   "devDependencies": {
     "@phosphor-icons/core": "2.1.1",
     "typescript": "7.0.2",
-    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/b092a06933ec801e0cd789992aad2d9d2768626b",
+    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/0043d8d9ab24e017cf8b1e6880edc8acd2f5a5e7",
     "vite": "8.4.0"
   }
 }
