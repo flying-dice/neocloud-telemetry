@@ -264,8 +264,9 @@ def layout(page, _host, artifacts=None):
     if width >= 900:
         expect(sidebar).to_be_visible()
         expect(log_detail).to_be_visible()
-        sidebar_width = min(280, max(200, width * .286))
-        list_width = min(340, max(280, width * .34))
+        portrait = page.viewport_size["height"] > width
+        sidebar_width = min(240, max(176, width * .18)) if portrait else min(280, max(200, width * .286))
+        list_width = min(380, max(280, width * .343)) if portrait else min(340, max(280, width * .34))
         assert abs(logs.bounding_box()["x"] - sidebar_width) <= 1
         assert abs(log_detail.bounding_box()["x"] - sidebar_width - list_width) <= 1
     else:
@@ -290,6 +291,7 @@ def layout(page, _host, artifacts=None):
     expect(detail(page)).to_contain_text("Cache failed")
     target_size(item(page, "copy-details"))
     if artifacts:
+        page.evaluate("document.activeElement?.blur()")
         page.evaluate("document.fonts.ready")
         page.screenshot(path=artifacts, animations="disabled", caret="hide")
     if width < 700:

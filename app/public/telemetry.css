@@ -103,3 +103,9 @@ nav ui-image-view { color: var(--accent); }
 .record dl > div { display: grid; gap: 12px; grid-template-columns: minmax(70px, .3fr) minmax(0, 1fr); padding: 12px 0; border-block-start: 1px solid var(--line); }
 .record dt { color: var(--muted); }
 .record dd { margin: 0; font-family: ui-monospace, monospace; }
+@media (width >= 900px) and (orientation: portrait) {
+  :root {
+    --ui-workspace-primary-width: clamp(176px, 18vw, 240px);
+    --ui-workspace-list-width: clamp(280px, 34.3vw, 380px);
+  }
+}
