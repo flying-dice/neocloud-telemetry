@@ -1,3 +1,6 @@
+import 'uikit-lit/styles/fleet-toolbar';
+import 'uikit-lit/styles/fleet-workspace';
+import 'uikit-lit/components/atoms/search-text-field';
 import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';
 import '../node_modules/uikit-lit/dist/components/templates/window.js';
 import '../node_modules/uikit-lit/dist/components/atoms/button.js';

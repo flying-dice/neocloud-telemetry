@@ -27,7 +27,7 @@ jobs:
           npm run build
           node --check app/public/telemetry.js
           node --check app/public/operator-logs.js
-          git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
+          git diff --exit-code -- app/public/uikit.js app/public/uikit.css app/public/uikit-notices.txt
       - name: Test the release packager
         run: python3 -m unittest discover -s tests
       - name: Fetch the pinned Linux packaging CLI

@@ -57,7 +57,7 @@ class ReleasePackageTests(unittest.TestCase):
         with tarfile.open(package(source, "v1.0.0", self.output)) as bundle:
             self.assertEqual(set(bundle.getnames()), {
                 "neocloud.json", "main.luau", "public/index.html", "public/telemetry.css",
-                "public/telemetry.js", "public/operator-logs.js", "public/uikit.js", "public/uikit-notices.txt",
+                "public/telemetry.js", "public/operator-logs.js", "public/uikit.js", "public/uikit.css", "public/uikit-notices.txt",
             })
             manifest = json.load(bundle.extractfile("neocloud.json"))
             self.assertEqual(manifest["apis"], ["neocloud:http"])

@@ -9,13 +9,14 @@ from playwright.sync_api import expect, sync_playwright
 
 from fixture import INDEX, MOUNT, Operator, record, serve
 
-WIDTHS = (1100, 820, 360)
-WIDE = {"width": WIDTHS[0], "height": 780}
+VIEWPORTS = ((1100, 700), (1032, 1376), (834, 1194), (852, 393), (393, 852), (360, 420))
+WIDE = {"width": 1100, "height": 700}
 ROWS = "log-row"
 
 
 def item(page, identifier):
-    return page.get_by_test_id(identifier)
+    control = page.get_by_test_id(identifier)
+    return control.get_by_role("searchbox") if identifier == "log-search" else control
 
 
 def row(page, writer, identifier):
@@ -251,7 +252,7 @@ def require_outside_tab_order(page, identifier):
         assert page.evaluate("document.activeElement.dataset.testid") != identifier
 
 
-def layout(page, _host):
+def layout(page, _host, artifacts=None):
     width = page.viewport_size["width"]
     sidebar = item(page, "sidebar")
     toggle = item(page, "sidebar-toggle")
@@ -263,8 +264,14 @@ def layout(page, _host):
     if width >= 900:
         expect(sidebar).to_be_visible()
         expect(log_detail).to_be_visible()
+        sidebar_width = min(280, max(200, width * .286))
+        list_width = min(340, max(280, width * .34))
+        assert abs(logs.bounding_box()["x"] - sidebar_width) <= 1
+        assert abs(log_detail.bounding_box()["x"] - sidebar_width - list_width) <= 1
     else:
         expect(sidebar).to_be_hidden()
+        if width >= 700:
+            assert abs(log_detail.bounding_box()["x"] - 360) <= 1
         expect(toggle).to_have_accessible_name(re.compile(r"\S"))
         target_size(toggle)
         toggle.tap()
@@ -282,6 +289,9 @@ def layout(page, _host):
     expect(log_detail).to_be_visible()
     expect(detail(page)).to_contain_text("Cache failed")
     target_size(item(page, "copy-details"))
+    if artifacts:
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=artifacts, animations="disabled", caret="hide")
     if width < 700:
         expect(logs).to_be_hidden()
         require_outside_tab_order(page, ROWS)
@@ -296,7 +306,7 @@ def layout(page, _host):
         expect(logs).to_be_visible()
 
 
-def run(browser, origin, assets, check, viewport, scheme):
+def run(browser, origin, assets, check, viewport, scheme, capture=None):
     host = Operator()
     if check in (empty, partial_outage):
         host.logs = {"reader": [], "writer": []}
@@ -340,7 +350,10 @@ def run(browser, origin, assets, check, viewport, scheme):
                 if response.status >= 400 and not response.url.startswith(f"{origin}/api/") else None)
         context.route("**/*", lambda route: host.route(route, origin, assets))
         page.goto(f"{origin}{MOUNT}")
-        check(page, host)
+        if check is layout:
+            layout(page, host, capture)
+        else:
+            check(page, host)
         background = item(page, "workspace").evaluate("""el => {
           for (const surface of [el, document.body, document.documentElement]) {
             const color = getComputedStyle(surface).backgroundColor;
@@ -362,7 +375,10 @@ def main():
     parser.add_argument("--browser", choices=("chromium", "webkit"), required=True)
     parser.add_argument("--public-dir", type=Path, required=True)
     parser.add_argument("--browser-executable", type=Path)
+    parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
     if not (args.public_dir / "index.html").is_file():
         parser.error("the extracted public directory is missing index.html")
     assets = {
@@ -372,8 +388,8 @@ def main():
     cases = [(check, WIDE, "light") for check in (
         browse, filters, copy_details, refresh, visibility, loading, recovery, partial_outage, empty, bound, eviction,
         revoked_writer, revoked_session,
-    )] + [(layout, {"width": width, "height": 420 if width < 700 else 780}, scheme)
-          for width in WIDTHS for scheme in ("light", "dark")]
+    )] + [(layout, {"width": width, "height": height}, scheme)
+          for width, height in VIEWPORTS for scheme in ("light", "dark")]
     failures = []
     with serve(args.public_dir) as origin, sync_playwright() as playwright:
         browser = getattr(playwright, args.browser).launch(executable_path=args.browser_executable)
@@ -381,7 +397,8 @@ def main():
             for check, viewport, scheme in cases:
                 label = f"{args.browser}: {check.__name__} ({viewport['width']}, {scheme})"
                 try:
-                    run(browser, origin, assets, check, viewport, scheme)
+                    capture = args.screenshots and args.screenshots / f"{viewport['width']}-{scheme}.png"
+                    run(browser, origin, assets, check, viewport, scheme, capture)
                     print(f"{label} passed", flush=True)
                 except Exception as failure:
                     failures.append(f"{label}\n{failure}")

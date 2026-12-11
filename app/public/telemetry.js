@@ -3,7 +3,8 @@ import { OperatorLogs, levels, logKey } from './operator-logs.js';
 
 const byId = id => document.getElementById(id);
 const workspace = byId('workspace');
-const columns = workspace.querySelector('.columns');
+const logsPane = byId('logs-pane');
+const detailPane = byId('detail-pane');
 const list = byId('log-list');
 const listScroll = byId('list-scroll');
 const search = byId('log-search');
@@ -11,8 +12,8 @@ const severity = byId('severity-filter');
 const writer = byId('writer-filter');
 const detail = byId('log-detail');
 const copy = byId('copy-details');
-const wide = matchMedia('(min-width: 900px)');
-const compact = matchMedia('(max-width: 699px)');
+const wide = matchMedia('(width >= 900px)');
+const compact = matchMedia('(width < 700px)');
 const store = new OperatorLogs(render);
 const rows = new Map();
 let view = 'logs';
@@ -57,7 +58,7 @@ function createRow(line) {
   row.addEventListener('click', () => {
     restoreListScroll = listScroll.scrollTop;
     selection = logKey(line);
-    workspace.dataset.screen = 'detail';
+    workspace.classList.add('show-detail');
     resetCopy();
     render();
     if (compact.matches) byId('detail-title').focus();
@@ -119,7 +120,7 @@ function announceRead() {
 }
 
 function renderList() {
-  const query = search.value.trim().toLocaleLowerCase();
+  const query = search.text.trim().toLocaleLowerCase();
   const minimum = levels.indexOf(severity.value);
   const filtered = store.records.filter(line =>
     levels.indexOf(line.level) >= minimum &&
@@ -139,7 +140,7 @@ function renderList() {
     state.replaceChildren();
   } else if (total) {
     const description = 'Show ' + titleCase(severity.value) + ' and above, written by ' +
-      (writer.value || 'all apps') + (query ? ', matching “' + search.value.trim() + '”' : '') + '.';
+      (writer.value || 'all apps') + (query ? ', matching “' + search.text.trim() + '”' : '') + '.';
     state.replaceChildren(element('h2', 'No Matching Logs'), element('p', description));
   } else if (store.ready && !incomplete) {
     state.replaceChildren(element('h2', 'No Logs'), element('p', 'The node returned no records from its apps.'));
@@ -194,7 +195,7 @@ function render() {
   if (selection && !store.writers.includes(selection.split(':')[0])) {
     selection = null;
     restoreListScroll = 0;
-    if (workspace.dataset.screen === 'detail') workspace.dataset.screen = view;
+    workspace.classList.remove('show-detail');
   }
   syncWriters();
   renderList();
@@ -202,21 +203,22 @@ function render() {
 }
 
 function setSidebar(open) {
-  workspace.dataset.sidebar = open ? 'open' : 'closed';
+  workspace.classList.toggle('show-primary', open);
   byId('sidebar-toggle').setAttribute('aria-expanded', String(open));
   byId('scrim').hidden = !open;
-  columns.inert = open;
+  logsPane.inert = open;
+  detailPane.inert = open;
 }
 
 function navigate(next) {
   if (view !== next) {
-    search.value = '';
+    search.text = '';
     selection = null;
     resetCopy();
     listScroll.scrollTop = 0;
   }
   view = next;
-  workspace.dataset.screen = view;
+  workspace.classList.remove('show-detail');
   const traces = view === 'traces';
   byId('nav-traces').toggleAttribute('aria-current', traces);
   byId('nav-logs').toggleAttribute('aria-current', !traces);
@@ -261,7 +263,7 @@ function refresh() {
   pollTimer = setTimeout(refresh, 5000);
 }
 
-search.addEventListener('input', renderList);
+search.addEventListener('editingChanged', renderList);
 severity.addEventListener('change', renderList);
 writer.addEventListener('change', renderList);
 byId('refresh').addEventListener('click', refresh);
@@ -281,13 +283,13 @@ function closeSidebar() {
 byId('sidebar-close').addEventListener('click', closeSidebar);
 byId('scrim').addEventListener('click', closeSidebar);
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && workspace.dataset.sidebar === 'open') closeSidebar();
+  if (event.key === 'Escape' && workspace.classList.contains('show-primary')) closeSidebar();
 });
 wide.addEventListener('change', () => {
   if (wide.matches) setSidebar(false);
 });
 byId('detail-back').addEventListener('click', () => {
-  workspace.dataset.screen = 'logs';
+  workspace.classList.remove('show-detail');
   resetCopy();
   listScroll.scrollTop = restoreListScroll;
   (rows.get(selection)?.firstElementChild ?? byId('list-title')).focus({ preventScroll: true });
@@ -298,8 +300,8 @@ window.addEventListener('pagehide', () => {
   clearTimeout(pollTimer);
   store.clear();
   selection = null;
-  search.value = '';
-  workspace.dataset.screen = view;
+  search.text = '';
+  workspace.classList.remove('show-detail');
   render();
 });
 window.addEventListener('pageshow', event => {

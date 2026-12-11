@@ -7,22 +7,25 @@
   <link rel="icon" href="data:,">
   <title>Telemetry</title>
   <style>body{margin:0} [hidden]{display:none!important} ui-window:not(:defined){display:block}</style>
+  <link id="fleet-styles" rel="stylesheet">
   <link id="styles" rel="stylesheet">
   <script>
     const appBase = new URL(location.pathname.replace(/\/?$/, '/'), location.origin);
+    document.getElementById('fleet-styles').href = new URL('uikit.css', appBase);
     document.getElementById('styles').href = new URL('telemetry.css', appBase);
   </script>
 </head>
 <body>
   <ui-window draws-system-chrome="false" tint-color="var(--accent)">
-    <div class="workspace" id="workspace" data-screen="logs" data-testid="workspace">
-      <aside id="sidebar" data-testid="sidebar" aria-labelledby="sidebar-title">
+    <main class="ui-workspace" id="workspace" data-testid="workspace">
+      <aside id="sidebar" class="ui-workspace-primary ui-workspace-pane" data-testid="sidebar" aria-labelledby="sidebar-title">
         <header class="bar">
-          <button id="sidebar-close" class="round lead" type="button" aria-label="Close sidebar" tabindex="0">
+          <button id="sidebar-close" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-toggle lead" type="button" aria-label="Close sidebar" tabindex="0">
             <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view>
           </button>
           <h2 id="sidebar-title" tabindex="-1">Telemetry</h2>
         </header>
+        <div class="ui-workspace-scroll">
         <nav aria-label="Activity">
           <h3>Activity</h3>
           <button id="nav-traces" data-testid="nav-traces" type="button" tabindex="0">
@@ -33,26 +36,24 @@
           </button>
         </nav>
         <p class="retention"><ui-image-view image="info" aria-hidden="true"></ui-image-view> Log retention is set by the node.</p>
+        </div>
       </aside>
-      <div id="scrim" aria-hidden="true" hidden></div>
-      <main class="columns">
-        <section id="logs-pane" data-testid="logs-pane" aria-labelledby="list-title">
+      <button id="scrim" class="ui-workspace-scrim" type="button" tabindex="-1" aria-label="Close sidebar" hidden></button>
+        <section id="logs-pane" class="ui-workspace-list ui-workspace-pane" data-testid="logs-pane" aria-labelledby="list-title">
           <header class="bar">
-            <button id="sidebar-toggle" class="round lead" type="button" aria-label="Show sidebar" aria-controls="sidebar" aria-expanded="false" data-testid="sidebar-toggle" tabindex="0">
+            <button id="sidebar-toggle" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-toggle lead" type="button" aria-label="Show sidebar" aria-controls="sidebar" aria-expanded="false" data-testid="sidebar-toggle" tabindex="0">
               <ui-image-view image="sidebar-simple" aria-hidden="true"></ui-image-view>
             </button>
             <h1 id="list-title" tabindex="-1">Logs</h1>
-            <button id="refresh" class="round trail" type="button" aria-label="Refresh logs" data-testid="refresh" tabindex="0">
+            <button id="refresh" class="ui-toolbar-icon ui-toolbar-icon--glass trail" type="button" aria-label="Refresh logs" data-testid="refresh" tabindex="0">
               <ui-image-view image="arrow-clockwise" aria-hidden="true"></ui-image-view>
             </button>
           </header>
-          <div class="pane-scroll" id="list-scroll">
+          <div class="ui-workspace-scroll" id="list-scroll">
             <div id="logs-content">
               <div class="filters">
-                <label class="search">
-                  <ui-image-view image="magnifying-glass" aria-hidden="true"></ui-image-view>
-                  <input id="log-search" data-testid="log-search" type="search" placeholder="Find a log" aria-label="Find a log" autocomplete="off" tabindex="0">
-                </label>
+                <ui-search-text-field id="log-search" data-testid="log-search" appearance="grouped"
+                  placeholder="Find a log" accessibility-label="Find a log"></ui-search-text-field>
                 <div class="selects">
                   <div class="filter-field">
                     <label for="severity-filter">Show</label>
@@ -89,17 +90,17 @@
             </div>
           </div>
         </section>
-        <section id="detail-pane" data-testid="detail-pane" aria-labelledby="detail-title">
+        <section id="detail-pane" class="ui-workspace-detail ui-workspace-pane" data-testid="detail-pane" aria-labelledby="detail-title">
           <header class="bar">
-            <button id="detail-back" data-testid="detail-back" class="round lead" type="button" aria-label="Back to Logs" tabindex="0">
+            <button id="detail-back" data-testid="detail-back" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back lead" type="button" aria-label="Back to Logs" tabindex="0">
               <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view>
             </button>
             <h2 id="detail-title" tabindex="-1">Log</h2>
-            <button id="copy-details" data-testid="copy-details" class="round trail" type="button" aria-label="Copy Details" tabindex="0" hidden>
+            <button id="copy-details" data-testid="copy-details" class="ui-toolbar-icon ui-toolbar-icon--glass trail" type="button" aria-label="Copy Details" tabindex="0" hidden>
               <ui-image-view image="copy" aria-hidden="true"></ui-image-view>
             </button>
           </header>
-          <div id="detail-scroll" class="pane-scroll">
+          <div id="detail-scroll" class="ui-workspace-scroll">
             <div id="copy-banner" class="notice" hidden>
               <div id="copy-status" data-testid="copy-status" role="status"></div>
               <button id="copy-retry" type="button" tabindex="0" hidden>Try Again</button>
@@ -110,8 +111,7 @@
             </article>
           </div>
         </section>
-      </main>
-    </div>
+    </main>
   </ui-window>
   <script type="module">import(new URL('telemetry.js', appBase));</script>
 </body>
