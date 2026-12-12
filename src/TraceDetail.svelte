@@ -1,5 +1,5 @@
 <script>
-  import { bar, clock, duration, fault, layerSymbol, layerTitle, plural, severitySymbol, severityTone, timeline, titleCase } from './telemetry.js';
+  import { bar, clock, duration, fault, layerSymbol, layerTitle, layerTone, plural, severitySymbol, severityTone, timeline, titleCase } from './telemetry.js';
   import { app, chooseTrace, toggle } from './telemetry.svelte.js';
 
   let trace = $derived(app.detail);
@@ -14,7 +14,7 @@
 </script>
 
 {#if trace}
-  <article class="detail" data-testid="trace-detail">
+  <article class="detail trace" data-testid="trace-detail">
     <header class="detail-head">
       <h3 class="trace-title" data-testid="trace-title">{trace.call}</h3>
       <p class="trace-facts">{trace.app} · {duration(trace.durationMs)} · {plural(trace.spanCount, 'span')}</p>
@@ -58,11 +58,11 @@
                     <ui-image-view image={failed ? 'exclamationmark.circle' : layerSymbol[span.layer]} point-size="15" tint-color="currentColor"></ui-image-view>
                     <span>{span.name}</span>
                   </span>
-                  <span class="ui-list-state" data-layer={span.layer}>{layerTitle(span.layer)}</span>
+                  <span class="ui-list-state" data-tone={layerTone[span.layer]}>{layerTitle(span.layer)}</span>
                   <span class="step-duration">{duration(span.durationMs)}</span>
                 </span>
                 <span class="track">
-                  <span class="bar" class:failed data-layer={span.layer} style:--start={place.start} style:--width={place.width}></span>
+                  <span class="bar" class:failed data-tone={layerTone[span.layer]} style:--start={place.start} style:--width={place.width}></span>
                 </span>
               </span>
             </button>
@@ -84,7 +84,7 @@
     <section class="ui-section" aria-labelledby="trace-logs-title">
       <h3 id="trace-logs-title" class="ui-section-header">Trace Logs</h3>
       {#if logs.length}
-        <ul class="ui-list steps" data-testid="trace-logs">
+        <ul class="ui-list trace-log-list" data-testid="trace-logs">
           {#each logs as log, index (index)}
             {@const expanded = app.pick?.kind === 'log' && app.pick.id === index}
             <li>

@@ -1,4 +1,4 @@
-/* Bounded, read-only trace reads (NEOC-617), offered only by a provider whose health reports them.
+/* Bounded, read-only trace reads (NEOC-617) and sample probes (NEOC-613), offered only by a provider whose health reports them.
    Shapes follow the agent telemetry proposal (requirements/designs/001-agent-telemetry.md). */
 
 export const traceLimit = 100;
@@ -16,7 +16,7 @@ export class TraceReadError extends Error {
   }
 }
 
-async function read(path, signal) {
+async function request(path, signal, init = {}, accept = response => response.ok) {
   const request = new AbortController();
   const abort = () => request.abort();
   signal?.addEventListener('abort', abort, { once: true });
@@ -24,15 +24,17 @@ async function read(path, signal) {
   const deadline = setTimeout(abort, timeout);
   try {
     const response = await fetch(path, {
-      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: request.signal,
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: request.signal, ...init,
     });
-    if (!response.ok) throw new TraceReadError(response.status);
+    if (!accept(response)) throw new TraceReadError(response.status);
     return await response.json();
   } finally {
     clearTimeout(deadline);
     signal?.removeEventListener('abort', abort);
   }
 }
+
+const read = (path, signal) => request(path, signal);
 
 const text = value => typeof value === 'string';
 const count = value => Number.isSafeInteger(value) && value >= 0;
@@ -75,12 +77,27 @@ export async function readTrace(id, signal) {
   return data;
 }
 
-/** The provider's capabilities, from the app's own health route. Anything unreadable offers logs only. */
+/** The provider's capabilities, from the app's own health route. Anything unreadable offers logs only. Probes record
+    traces, so a provider offers them only with trace reads (story 013, NEOC-613). */
 export async function readCapabilities() {
   try {
     const health = await read(new URL('api/health', document.baseURI).pathname);
-    return { traces: health?.traces === 'operator-api' };
+    const traces = health?.traces === 'operator-api';
+    return { traces, probes: traces && health?.probes === 'operator-api' };
   } catch {
-    return { traces: false };
+    return { traces: false, probes: false };
   }
+}
+
+/** Run a sample probe through the app's own private `_probe` operation (requirements/designs/001-agent-telemetry.md):
+    POST `api/probe` with `{ fail }`. It answers `{ units, trace }`; a failing probe answers 500 with `{ error, trace }`,
+    the error it raised on purpose. Either way the call is recorded as the trace named. */
+export async function runProbe(fail, signal) {
+  const data = await request(new URL('api/probe', document.baseURI).pathname, signal, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fail }),
+  }, response => response.ok || response.status === 500);
+  if (!data || !traceId.test(data.trace) || (fail ? !text(data.error) : !count(data.units))) {
+    throw new TraceReadError(502, 'The probe did not run.');
+  }
+  return data;
 }

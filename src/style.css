@@ -17,9 +17,13 @@
   .ui-workspace { --ui-title-bar-height: 60px; }
 }
 
-/* Sidebar: Activity and its rows 16 in from the pane, the retention note 24 below on a 16 pt island */
-.sidebar { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 4px 16px 16px; }
-.retention { --ui-list-island-radius: 16px; }
+/* Sidebar, as on the card: Activity 14 under the bar and its rows 13 under it, 16 in from the pane, then the Try It
+   island and the retention note 35 apart, both rounded 20 */
+.sidebar {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 35px; padding: 14px 16px 16px;
+  --ui-list-island-radius: 20px; --ui-list-card-radius: 20px;
+}
+.sidebar > nav { --ui-section-gap: 13px; }
 
 /* List: the search, filters, notices and count 16 in from the pane */
 .filters { display: grid; gap: 8px; padding: 0 16px 8px; }
@@ -30,16 +34,17 @@
 /* The list keeps its own reading position as records arrive (decision 010), so the browser does not move it as well */
 #list-scroll { overflow-anchor: none; }
 
-/* Rows straight on the pane: 17 x 16 in, separated 16 from both edges, the open one a full-width 8 % wash */
+/* Rows straight on the pane: 19 x 16 in (the card's 102.5 pt trace rows), separated 16 from both edges, the open one a
+   full-width 8 % wash */
 .rows {
-  --ui-list-media-row-padding: 17px 16px;
+  --ui-list-media-row-padding: 19px 16px;
   --ui-list-separator-inset: 16px;
   --ui-list-separator-inset-end: 16px;
   --ui-list-selection: light-dark(color-mix(in srgb, var(--ui-tint) 8%, transparent), color-mix(in srgb, var(--ui-tint) 16%, transparent));
 }
 
-/* A trace's call or a log's message in the card's 15 pt monospaced semibold */
-.call { font-family: var(--fleet-font-family-mono); font-size: 15px; line-height: 20px; font-weight: 600; }
+/* A trace's call or a log's message in the card's Subheadline semibold, monospaced */
+.call { font: var(--fleet-font-subheadline-bold); font-family: var(--fleet-font-family-mono); }
 
 /* The app (or level and writer) line in Subheadline, 4 below, its duration or time at the trailing edge */
 .line { display: flex; gap: 8px; margin-top: 4px; font: var(--fleet-font-subheadline); }
@@ -48,20 +53,24 @@
 /* The failure count 8 after the time and spans, its glyph beside it */
 .failures { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; }
 
-/* Detail: the header, failure, Timeline and Trace Logs 24 apart and 24 in (18 on a phone), headings in Title 3 */
+/* Detail: 24 apart and 24 in (18 on a phone), headings in Title 3 (20/25); the header 26 under the bar (21 on a phone) */
 .detail {
-  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 12px 24px 32px;
-  --ui-section-header-font-size: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 26px 24px 32px;
+  --ui-section-header-font-size: 20px; --ui-section-header-line-height: 25px;
 }
 .detail-head { display: grid; gap: 6px; }
 @media (width < 700px) {
-  .detail { padding-inline: 18px; }
+  .detail { padding: 21px 18px 32px; }
 }
+/* A trace: the header, failure, Timeline and Trace Logs 16 apart, as on the card, each section's rows straight under its
+   heading or scale */
+.trace { gap: 16px; --ui-section-gap: 0px; }
 
-/* The call in the card's 34 pt monospaced title over app, duration and spans, then the start time and trace ID in 12 pt mono */
-.trace-title { font: 400 34px/41px var(--fleet-font-family-mono); overflow-wrap: anywhere; }
+/* The call as the card's monospaced large title over app, duration and spans, then the start time and trace ID in
+   Caption, monospaced */
+.trace-title { font: var(--fleet-font-mono-large-title); overflow-wrap: anywhere; }
 .trace-facts { font: var(--fleet-font-subheadline); font-weight: 500; }
-.trace-id { font: 400 12px/16px var(--fleet-font-family-mono); overflow-wrap: anywhere; }
+.trace-id { font: var(--fleet-font-caption); font-family: var(--fleet-font-family-mono); overflow-wrap: anywhere; }
 
 /* A log: its level as a Title 1 heading over the message in monospaced type */
 .log-level { font: var(--fleet-font-title1); }
@@ -69,12 +78,20 @@
 
 /* The fault card's and the notices' 15 pt details in red, as on the card */
 .fault, .notice { --ui-callout-secondary: var(--fleet-red); --ui-callout-font-size: 15px; }
+/* The fault card 20 above Timeline, as on the card */
+.fault { margin-bottom: 4px; }
 
-/* The ends of the trace's scale in footnote type */
-.scale { display: flex; justify-content: space-between; font: var(--fleet-font-footnote); font-variant-numeric: tabular-nums; }
+/* The ends of the trace's scale in footnote type, 8 under the Timeline heading (10 on an iPad) */
+.scale { display: flex; justify-content: space-between; margin-top: 8px; font: var(--fleet-font-footnote); font-variant-numeric: tabular-nums; }
 
-/* Steps and trace logs reach the content edge: the kit row's 12 pt inset sits outside it */
-.steps { margin-inline: -12px; }
+/* Steps and trace logs reach the content edge, their text near the top of each 44 pt target: steps 51 apart on a phone
+   and 52 on an iPad, the first log 30 under its heading, as on the card */
+.steps { --ui-list-row-padding: 4.5px 0 12.5px; }
+.trace-log-list { --ui-list-row-padding: 5.5px 0 18.5px; }
+@media (width >= 700px) {
+  .scale { margin-top: 10px; }
+  .steps { --ui-list-row-padding: 4.5px 0 13.5px; }
+}
 
 /* A step: glyph and name indented 10 per depth, the layer and duration at the end in footnote type */
 .step-line { display: flex; align-items: center; gap: 6px; padding-inline-start: calc(var(--depth) * 10px); font: var(--fleet-font-footnote); }
@@ -82,14 +99,9 @@
 .step-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-duration { font-variant-numeric: tabular-nums; }
 
-/* Each layer's colour (decision 006), as on the card: Page in the accent, Host teal, Backend violet */
-[data-layer=page] { --ui-tone: var(--ui-tint); }
-[data-layer=host] { --ui-tone: light-dark(#0c6d70, #6fd0d2); }
-[data-layer=backend] { --ui-tone: light-dark(#813fb3, #d0a2f2); }
-
-/* The bar on the trace's own scale (decision 005): an 8 pt track 8 below the name, the step's part of it in its layer at
+/* The bar on the trace's own scale (decision 005): an 8 pt track 6 below the name, the step's part of it in its layer at
    75 %, at least 4 wide; a failed step pale with a red outline */
-.track { position: relative; display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--fleet-separator); }
+.track { position: relative; display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--fleet-separator); }
 .bar {
   position: absolute; inset-block: 0; inset-inline-start: calc(var(--start) * 100%); width: max(4px, calc(var(--width) * 100%));
   border-radius: 4px; background: color-mix(in srgb, var(--ui-tone) 75%, transparent);

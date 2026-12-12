@@ -2,9 +2,9 @@
   import { UIButtonConfiguration } from '../node_modules/uikit-lit/dist/components/atoms/button.js';
   import { levels, logKey } from './operator-logs.js';
   import { traceLimit } from './operator-traces.js';
-  import { clock, duration, logTime, longTime, plural, severityTone, titleCase, tracesCount } from './telemetry.js';
+  import { clock, duration, logTime, longTime, plural, probes, severityTone, titleCase, tracesCount } from './telemetry.js';
   import {
-    app, chooseLog, chooseTrace, refresh, setLogFilter, setNavigation, setTraceQuery, toggleFailed, toggleSearch, traceFiltering,
+    app, chooseLog, chooseProbe, chooseTrace, refresh, setLogFilter, setNavigation, setTraceQuery, toggleFailed, toggleSearch, traceFiltering,
     visibleLogs, visibleTraces,
   } from './telemetry.svelte.js';
 
@@ -16,7 +16,7 @@
   let bounded = $derived(app.truncated && app.records.length === 300);
   let count = $derived(bounded ? logs.length + ' of 300+ Logs'
     : (logs.length === app.records.length ? '' : logs.length + ' of ') + app.records.length + ' Logs');
-  let title = $derived(app.view === 'traces' ? 'Traces' : app.view === 'logs' ? 'Logs' : 'Telemetry');
+  let title = $derived({ traces: 'Traces', logs: 'Logs', probes: 'Try It' }[app.view] ?? 'Telemetry');
   const shownLevels = levels.filter(level => level !== 'trace');
 </script>
 
@@ -198,6 +198,38 @@
         <ui-content-unavailable-view layout="compact" heading-level="2" configuration="loading" role="status"
           text="Reading what was recorded"></ui-content-unavailable-view>
       {/if}
+
+    {:else if app.view === 'probes' && !app.capabilities.probes}
+      <!-- Decision 012: the qualified node runs no probes, so Try It says so rather than offering a Run that cannot work. -->
+      <ui-content-unavailable-view layout="compact" heading-level="2" image="play.circle" data-testid="probes-unavailable"
+        text="Probes Unavailable" secondary-text="This node provides application logs. Sample probes need a node that records traces."></ui-content-unavailable-view>
+
+    {:else if app.view === 'probes'}
+      <ul class="ui-list ui-list--grouped-media rows" aria-label="Probes" data-testid="probe-list">
+        {#each probes as probe (probe.id)}
+          {@const run = app.probeRun?.kind === probe.id ? app.probeRun : null}
+          <li>
+            <button id={'probe-' + probe.id} class="ui-list-row ui-list-row--media" type="button" data-testid="probe-row" data-probe={probe.id}
+              aria-current={!app.compact && probe.id === app.probe ? 'true' : undefined} onclick={() => chooseProbe(probe.id)}>
+              <span class="ui-list-content">
+                <span class="ui-list-headline">
+                  <ui-image-view image={probe.symbol} point-size="17" tint-color="var(--ui-tint)" aria-hidden="true"></ui-image-view>
+                  <span class="ui-list-title">{probe.title}</span>
+                </span>
+                <span class="ui-list-subtitle ui-list-secondary">{probe.explain}</span>
+                {#if run}
+                  <span class="ui-list-footnote ui-list-secondary">
+                    {#if run.running}<span>Running…</span>
+                    {:else if run.result}<span class="ui-list-state" data-tone={run.failed ? 'red' : undefined}>{run.result}</span>{/if}
+                  </span>
+                {/if}
+              </span>
+              <ui-image-view class="ui-list-accessory ui-list-chevron ui-workspace-compact-accessory" image="chevron.forward"
+                point-size="13" symbol-weight="semibold" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+            </button>
+          </li>
+        {/each}
+      </ul>
 
     {:else}
       <ui-content-unavailable-view layout="compact" heading-level="2" configuration="loading" role="status"

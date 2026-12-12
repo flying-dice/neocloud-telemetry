@@ -1,6 +1,6 @@
 # Telemetry browser acceptance
 
-The browser suite exercises the [NeoCloud Telemetry decision](../../requirements/decisions/012-show-qualified-operator-logs.md) using the public files extracted from the release-format archive. Playwright models successful, empty, stale and unauthorized operator reads with independent data for each test. A capable fixture (`Operator(traces=True)`) also models bounded trace reads (NEOC-617) and serves the approved card's four traces, so the provider-gated Trace route is proved without the capability on a real node; every other case asserts that no trace read is requested. The test checks requests against the packaged files and the approved read endpoints.
+The browser suite exercises the [NeoCloud Telemetry decision](../../requirements/decisions/012-show-qualified-operator-logs.md) using the public files extracted from the release-format archive. Playwright models successful, empty, stale and unauthorized operator reads with independent data for each test. A capable fixture (`Operator(traces=True)`) also models bounded trace reads (NEOC-617) and sample probes (NEOC-613) and serves the approved card's four traces, so the provider-gated Trace route and Try It are proved without the capability on a real node; every other case asserts that no trace read is requested and no probe is run. The test checks requests against the packaged files and the approved read endpoints.
 
 Use the published Linux neoc CLI to seal the UI, then extract the same bytes for both browsers.
 

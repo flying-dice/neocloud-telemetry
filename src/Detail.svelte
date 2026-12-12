@@ -1,20 +1,25 @@
 <script>
   import LogDetail from './LogDetail.svelte';
+  import ProbeDetail from './ProbeDetail.svelte';
   import TraceDetail from './TraceDetail.svelte';
+  import { probeTitle } from './telemetry.js';
   import { app, back, copyDetails, currentLog } from './telemetry.svelte.js';
 
   let traces = $derived(app.view === 'traces');
-  let canCopy = $derived(traces ? Boolean(app.detail && app.trace) : Boolean(currentLog()));
+  let tryIt = $derived(app.view === 'probes');
+  let canCopy = $derived(traces ? Boolean(app.detail && app.trace) : !tryIt && Boolean(currentLog()));
+  let title = $derived(traces ? 'Trace' : tryIt ? (app.probe ? probeTitle(app.probe) : 'Try It') : 'Log');
+  let backTo = $derived(traces ? 'Traces' : tryIt ? 'Try It' : 'Logs');
 </script>
 
 <section id="detail-pane" class="ui-workspace-detail ui-workspace-detail--plain ui-workspace-pane" data-testid="detail-pane"
   aria-labelledby="detail-title" inert={app.navOpen}>
   <header class="ui-title-bar ui-title-bar--centered">
     <button id="detail-back" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back" type="button"
-      aria-label={traces ? 'Back to Traces' : 'Back to Logs'} data-testid="detail-back" onclick={back}>
+      aria-label={'Back to ' + backTo} data-testid="detail-back" onclick={back}>
       <ui-image-view image="chevron.backward" point-size="19" symbol-weight="medium" aria-hidden="true"></ui-image-view>
     </button>
-    <h2 id="detail-title" class="ui-title-bar-title" tabindex="-1">{traces ? 'Trace' : 'Log'}</h2>
+    <h2 id="detail-title" class="ui-title-bar-title" tabindex="-1">{title}</h2>
     <div class="ui-title-bar-actions">
       {#if canCopy}
         <button id="copy-details" class="ui-toolbar-icon ui-toolbar-icon--glass" type="button" aria-label="Copy Details"
@@ -34,6 +39,8 @@
     {/if}
     {#if traces}
       <TraceDetail />
+    {:else if tryIt}
+      <ProbeDetail />
     {:else}
       <LogDetail />
     {/if}

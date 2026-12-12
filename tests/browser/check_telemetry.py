@@ -7,7 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from fixture import INDEX, MOUNT, QUERY_INDEX, SEARCH, TRACES, Operator, record, serve
+from fixture import INDEX, MOUNT, PROBE, QUERY_INDEX, SEARCH, TRACES, Operator, record, serve
 
 VIEWPORTS = ((1100, 700), (1032, 1376), (834, 1194), (852, 393), (393, 852), (360, 420))
 WIDE = {"width": 1100, "height": 700}
@@ -65,7 +65,14 @@ def browse(page, host):
 
     item(page, "nav-traces").tap()
     expect(page.get_by_text(re.compile(r"traces (are )?unavailable", re.I)).first).to_be_visible()
-    expect(page.get_by_role("button", name=re.compile(r"clear logs|delete|generate|run probe", re.I))).to_have_count(0)
+    # Try It is on the card, but the qualified node runs no probes (decision 012): it says so and offers no Run.
+    item(page, "nav-probes").tap()
+    expect(item(page, "nav-probes")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#list-title")).to_have_text("Try It")
+    expect(item(page, "probes-unavailable")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"probes unavailable", re.I)).first).to_be_visible()
+    expect(item(page, "probe-row")).to_have_count(0)
+    expect(page.get_by_role("button", name=re.compile(r"clear logs|delete|generate|run probe|^run ", re.I))).to_have_count(0)
     item(page, "nav-logs").tap()
     expect(row(page, "reader", 1)).to_be_visible()
     assert (INDEX, None) in host.requests and ("writer", 0) in host.requests
@@ -363,6 +370,111 @@ def log_to_trace(page, host):
     expect(detail(page)).to_contain_text("Search index did not respond in time.")
 
 
+def show_sidebar(page):
+    if not item(page, "sidebar").is_visible():
+        item(page, "sidebar-toggle").tap()
+    expect(item(page, "sidebar")).to_be_visible()
+
+
+def choose_probe(page, probe):
+    """Choose a probe in the Try It list, going back to the list first on a phone."""
+    if not item(page, "probe-list").is_visible():
+        item(page, "detail-back").tap()
+    row = item(page, "probe-row").and_(page.locator(f'[data-probe="{probe}"]'))
+    row.tap()
+    expect(item(page, "probe-detail")).to_have_attribute("data-probe", probe)
+    return row
+
+
+def probes(page, host):
+    """Try It (story 013) on a provider with probes: one at a time, a result with Show Trace, Render Error asks first."""
+    traced = []
+    page.on("pageerror", lambda error: traced.append(str(error)))
+    expect(item(page, "trace-row")).to_have_count(4)
+    show_sidebar(page)
+    target_size(item(page, "nav-probes"))
+    item(page, "nav-probes").tap()
+    expect(item(page, "nav-probes")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#list-title")).to_have_text("Try It")
+    expect(item(page, "probe-row")).to_have_count(3)
+    expect(item(page, "probe-row").locator(".ui-list-title")).to_have_text(["Probe", "Failing Probe", "Render Error"])
+    if page.viewport_size["width"] >= 700:
+        expect(page.get_by_text("Run a Probe").first).to_be_visible()
+
+    # Only one probe runs at a time; the others say so (story 013).
+    host.hold_probe = True
+    choose_probe(page, "ok")
+    expect(page.locator("#detail-title")).to_have_text("Probe")
+    expect(item(page, "probe-detail")).to_contain_text("Calls a sample operation that answers.")
+    run = item(page, "probe-run")
+    hit_size(run)
+    expect(run).to_have_text("Run Probe")
+    run.tap()
+    expect(run).to_have_text("Running…")
+    expect(run).to_be_disabled()
+    expect(item(page, "probe-status")).to_contain_text("The trace appears under Traces in a moment.")
+    for _ in range(100):
+        if host.held_probes:
+            break
+        page.wait_for_timeout(50)
+    assert host.probe_requests == [{"fail": False}], host.probe_requests
+    choose_probe(page, "failing")
+    expect(item(page, "probe-run")).to_have_text("Run Failing Probe")
+    expect(item(page, "probe-run")).to_be_disabled()
+    expect(item(page, "probe-status")).to_have_text("Another probe is running. One runs at a time.")
+    host.release_probes()
+    expect(item(page, "probe-run")).to_be_enabled()
+    expect(item(page, "probe-status")).to_have_count(0)
+
+    # A finished probe shows its result, and Show Trace opens the trace it recorded.
+    row = choose_probe(page, "ok")
+    expect(item(page, "probe-result")).to_contain_text("Answered: 3 units")
+    expect(item(page, "probe-result")).to_contain_text("Finished")
+    if page.viewport_size["width"] >= 700:
+        expect(row).to_contain_text("Answered: 3 units")
+    target_size(item(page, "probe-show-trace"))
+    item(page, "probe-show-trace").tap()
+    expect(page.locator("#detail-title")).to_have_text("Trace")
+    expect(item(page, "trace-title")).to_have_text("_probe")
+    expect(item(page, "fault")).to_have_count(0)
+    expect(item(page, "trace-logs")).to_contain_text("Probe ran")
+    if not item(page, "logs-pane").is_visible():
+        item(page, "detail-back").tap()
+    expect(trace_row(page, "_probe")).to_have_count(1)
+    expect(item(page, "trace-row")).to_have_count(5)
+
+    # A failing probe's backend raises on purpose: the result is said in red and the trace counts the failure.
+    show_sidebar(page)
+    item(page, "nav-probes").tap()
+    choose_probe(page, "failing")
+    item(page, "probe-run").tap()
+    result = item(page, "probe-result")
+    expect(result).to_contain_text("The probe failed on purpose")
+    expect(result.locator('[data-tone="red"]')).to_have_text("The probe failed on purpose")
+    assert host.probe_requests[-1] == {"fail": True}, host.probe_requests
+
+    # Render Error asks first and says how to recover (decision 009); Cancel runs nothing.
+    choose_probe(page, "render")
+    expect(item(page, "probe-detail")).to_contain_text("Reload the window to recover.")
+    item(page, "probe-run").tap()
+    alert = item(page, "render-alert")
+    expect(alert).to_be_visible()
+    expect(alert).to_contain_text("Break This Page on Purpose?")
+    expect(alert).to_contain_text("Reload the window to recover.")
+    hit_size(item(page, "render-cancel"))
+    item(page, "render-cancel").tap()
+    expect(alert).to_be_hidden()
+    expect(item(page, "probe-run")).to_be_focused()
+    assert len(host.probe_requests) == 2, host.probe_requests
+    item(page, "probe-run").tap()
+    expect(alert).to_be_visible()
+    with page.expect_event("pageerror") as broken:
+        item(page, "render-run").tap()
+    assert "on purpose" in str(broken.value), broken.value
+    assert host.probe_requests[-1] == {"fail": False}, host.probe_requests
+    assert traced and all("on purpose" in error for error in traced), traced
+
+
 def trace_layout(page, _host, artifacts=None):
     """The card's Trace route at every width: list, detail and the phone's stack with Back to the list."""
     width = page.viewport_size["width"]
@@ -394,6 +506,16 @@ def target_size(locator):
         f"{identifier} measures {dimensions['width']:.1f} × {dimensions['height']:.1f} CSS pixels. "
         "Expected at least 44 × 44."
     )
+
+
+def hit_size(locator):
+    """A capsule drawn 34 tall still takes touches 44 tall: probe the points 22 above and below its centre."""
+    expect(locator).to_be_visible()
+    reached = locator.evaluate("""el => {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return [y - 21.5, y + 21.5].every(at => el.contains(document.elementFromPoint(x, at))) && r.width >= 44;
+    }""")
+    assert reached, f"{locator.get_attribute('data-testid')} does not take touches 44 × 44"
 
 
 def require_outside_tab_order(page, identifier):
@@ -429,6 +551,7 @@ def layout(page, _host, artifacts=None):
         toggle.tap()
     expect(page.get_by_role("navigation", name=re.compile(r"\S")).first).to_be_visible()
     target_size(item(page, "nav-logs"))
+    target_size(item(page, "nav-probes"))
     item(page, "nav-logs").tap()
     if width < 900:
         expect(sidebar).to_be_hidden()
@@ -459,7 +582,7 @@ def layout(page, _host, artifacts=None):
         expect(logs).to_be_visible()
 
 
-CAPABLE = {"traces_card", "trace_filters", "log_to_trace", "trace_layout"}
+CAPABLE = {"traces_card", "trace_filters", "log_to_trace", "trace_layout", "probes"}
 
 
 def run(browser, origin, assets, check, viewport, scheme, capture=None):
@@ -503,7 +626,7 @@ def run(browser, origin, assets, check, viewport, scheme, capture=None):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda response: errors.append(f"{response.status} {response.url}")
-                if response.status >= 400 and not response.url.startswith(f"{origin}/api/") else None)
+                if response.status >= 400 and not response.url.startswith((f"{origin}/api/", f"{origin}{PROBE}")) else None)
         context.route("**/*", lambda route: host.route(route, origin, assets))
         page.goto(f"{origin}{MOUNT}")
         if check in (layout, trace_layout):
@@ -523,6 +646,11 @@ def run(browser, origin, assets, check, viewport, scheme, capture=None):
         # Only a provider that reports trace reads is asked for them.
         assert host.capable or not host.trace_requests, host.trace_requests
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
+        # Only a provider that reports probes is asked to run one.
+        assert host.probes or not host.probe_requests, host.probe_requests
+        if check is probes:
+            # Render Error breaks the page on purpose (story 013); nothing else may fail.
+            errors = [error for error in errors if "on purpose" not in error]
         assert not errors, errors
     finally:
         context.close()
@@ -549,6 +677,7 @@ def main():
     )] + [(layout, {"width": width, "height": height}, scheme)
           for width, height in VIEWPORTS for scheme in ("light", "dark")] + [
         (check, WIDE, "light") for check in (traces_card, trace_filters, log_to_trace)] + [
+        (probes, {"width": width, "height": height}, "light") for width, height in ((1100, 700), (834, 1194), (393, 852))] + [
         (trace_layout, {"width": width, "height": height}, scheme) for width, height in VIEWPORTS for scheme in ("light", "dark")]
     failures = []
     with serve(args.public_dir) as origin, sync_playwright() as playwright:

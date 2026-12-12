@@ -1,8 +1,10 @@
 """Serve the archive bytes and model only the supported operator reads.
 
-`Operator(traces=True)` models a provider with bounded trace reads (NEOC-617) and serves the approved card's traces
-(neocloud-apps/design/2026-12-03-migration-review/15-telemetry.png); the default models the qualified node (decision 012)."""
+`Operator(traces=True)` models a provider with bounded trace reads (NEOC-617) and sample probes (NEOC-613), and serves the
+approved card's traces (neocloud-apps/design/2026-12-03-migration-review/15-telemetry.png); `probes=False` drops the probes.
+The default models the qualified node (decision 012), which offers neither."""
 
+import json
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +16,9 @@ INDEX = "/api/apps"
 HEALTH = f"{MOUNT}/api/health"
 HEALTH_STATE = {"status": "ok", "logs": "operator-api", "traces": "unavailable"}
 CAPABLE_HEALTH = {**HEALTH_STATE, "traces": "operator-api"}
+PROBE_HEALTH = {**CAPABLE_HEALTH, "probes": "operator-api"}
 TRACES = "/api/traces"
+PROBE = f"{MOUNT}/api/probe"
 EPOCH = 1796904900
 
 
@@ -72,11 +76,28 @@ def card_traces():
     ]
 
 
+def probe_trace(number, fail):
+    """The trace a probe records: the page's call, the host's app call and the backend handler (the prototype's _probe)."""
+    page, host, backend = (f"{number:04x}{layer:012x}" for layer in (1, 2, 3))
+    status = "error" if fail else "ok"
+    error = {"error": "the probe failed on purpose"} if fail else {}
+    return trace(f"{0xfeed0000 + number:032x}", "_probe", "Telemetry", f"2026-12-03T09:41:{10 + number:02d}.000Z", [
+        span(page, None, "rpc _probe", "page", 0, 130, status, **{"rpc.method": "_probe"}, **error),
+        span(host, page, "app.call _probe", "host", 5, 124, app="telemetry"),
+        span(backend, host, "handler _probe", "backend", 12, 118, status, **({"fail": "true", **error} if fail else {"units": "3"})),
+    ], [{"time": f"2026-12-03T09:41:{10 + number:02d}.050Z", "severity": "error" if fail else "info",
+         "message": "The probe failed on purpose" if fail else "Probe ran", "layer": "backend", "span": backend}])
+
+
 class Operator:
-    def __init__(self, traces=False):
+    def __init__(self, traces=False, probes=None):
         self.capable = traces
+        self.probes = traces if probes is None else probes and traces
         self.traces = card_traces() if traces else []
         self.trace_requests = []
+        self.probe_requests = []
+        self.hold_probe = False
+        self.held_probes = []
         self.logs = {
             "reader": [record(1, 60, "Reader warmed"), record(2, 120, "Cache warning", "warn")],
             "writer": [record(1, 180, "Cache failed", "error"), record(2, 30, "Writer quiet", "debug"),
@@ -97,6 +118,13 @@ class Operator:
         request = route.request
         url = urlsplit(request.url)
         path = url.path
+        if self.probes and request.url.startswith(origin + "/") and request.method == "POST" and path == PROBE and not url.query:
+            body = json.loads(request.post_data or "null")
+            self.probe_requests.append(body)
+            if self.hold_probe:
+                self.held_probes.append((route, body))
+                return None
+            return self.answer_probe(route, body)
         if not request.url.startswith(origin + "/") or request.method != "GET":
             self.rejected.append((request.method, request.url))
             return route.abort()
@@ -106,7 +134,7 @@ class Operator:
             # Some engines independently request a default site icon.
             return route.fulfill(status=204)
         if path == HEALTH and not url.query:
-            return route.fulfill(json=CAPABLE_HEALTH if self.capable else HEALTH_STATE)
+            return route.fulfill(json=PROBE_HEALTH if self.probes else CAPABLE_HEALTH if self.capable else HEALTH_STATE)
         if self.capable and path == TRACES and url.query == "limit=100":
             self.trace_requests.append(None)
             status = self.status.get(TRACES, 200)
@@ -149,6 +177,22 @@ class Operator:
             key=lambda line: line["id"],
         )[-limit:]
         route.fulfill(status=status, json={"lines": lines} if status == 200 else {"error": "Unavailable"})
+
+    def answer_probe(self, route, body):
+        """A probe answers 3 units, or raises on purpose when asked to fail; either way its call is recorded as a trace."""
+        if not isinstance(body, dict) or set(body) != {"fail"} or not isinstance(body["fail"], bool):
+            return route.fulfill(status=400, json={"error": "Expected { fail }"})
+        recorded = probe_trace(len(self.probe_requests), body["fail"])
+        self.traces.insert(0, recorded)
+        if body["fail"]:
+            return route.fulfill(status=500, json={"error": "the probe failed on purpose", "trace": recorded["trace"]})
+        return route.fulfill(json={"units": 3, "trace": recorded["trace"]})
+
+    def release_probes(self):
+        self.hold_probe = False
+        held, self.held_probes = self.held_probes, []
+        for route, body in held:
+            self.answer_probe(route, body)
 
     def release(self):
         self.hold = None

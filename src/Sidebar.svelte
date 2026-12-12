@@ -31,6 +31,16 @@
         {/each}
       </ul>
     </nav>
+    <!-- Try It (story 013): its own island, as on the card. A provider without probes says so when it is opened. -->
+    <ul class="ui-list" aria-label="Try It">
+      <li>
+        <button id="nav-probes" class="ui-list-row ui-list-row--sidebar ui-list-row--card" type="button" data-testid="nav-probes"
+          aria-current={app.view === 'probes' ? 'true' : undefined} onclick={() => navigate('probes')}>
+          <span class="ui-list-media"><ui-image-view image="play.circle" point-size="26" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
+          <span class="ui-list-title">Try It</span>
+        </button>
+      </li>
+    </ul>
     <ul class="ui-list ui-list--inset-grouped retention">
       <li class="ui-list-row">
         <ui-image-view class="ui-list-secondary" image="info.circle" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>

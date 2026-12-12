@@ -2,17 +2,17 @@
 import { tick } from 'svelte';
 import { observeWorkspaceBreakpointFocus } from 'uikit-lit/foundation';
 import { OperatorLogs, logKey } from './operator-logs.js';
-import { readCapabilities, readTrace, readTraces } from './operator-traces.js';
-import { matchingLogs, matchingTraces, traceJson } from './telemetry.js';
+import { readCapabilities, readTrace, readTraces, runProbe } from './operator-traces.js';
+import { matchingLogs, matchingTraces, plural, probeTitle, traceJson } from './telemetry.js';
 
 const compact = matchMedia('(width < 700px)');
 const wide = matchMedia('(width >= 900px)');
 const pollInterval = 5000;
 
 export const app = $state({
-  /** 'logs' or 'traces'; null until the provider's capabilities are read. */
+  /** 'logs', 'traces' or 'probes' (Try It); null until the provider's capabilities are read. */
   view: null,
-  capabilities: { traces: false },
+  capabilities: { traces: false, probes: false },
   compact: compact.matches,
   wide: wide.matches,
   navOpen: false,
@@ -25,6 +25,8 @@ export const app = $state({
   traceQuery: '', failedOnly: false, searchOpen: false,
   trace: '', detail: null, detailLoading: false, detailGone: false, detailFailure: '',
   pick: null, linkNotice: '',
+  // Try It (provider-gated, story 013, NEOC-613): the chosen probe, the last run, the Render Error alert
+  probe: '', probeRun: null, confirmRender: false, broken: false,
   // Copy Details
   copy: null,
 });
@@ -189,6 +191,50 @@ export async function showTrace(line) {
   void focus('detail-title');
 }
 
+/* ---------- Try It ---------- */
+
+export function chooseProbe(id) {
+  restoreListScroll = element('list-scroll')?.scrollTop ?? 0;
+  Object.assign(app, { probe: id, showDetail: true, linkNotice: '' });
+  if (compact.matches) void focus('detail-title');
+}
+
+/** Run a probe; only one runs at a time. Render Error asks first (decision 009). */
+export async function startProbe(kind, confirmed = false) {
+  if (!app.capabilities.probes || app.probeRun?.running) return;
+  if (kind === 'render' && !confirmed) {
+    app.confirmRender = true;
+    return;
+  }
+  app.linkNotice = '';
+  app.probeRun = { kind, running: true };
+  try {
+    const data = await runProbe(kind === 'failing');
+    const error = data.error && data.error[0].toUpperCase() + data.error.slice(1);
+    app.probeRun = {
+      kind, running: false, trace: data.trace, failed: Boolean(error), finished: new Date().toISOString(),
+      result: error || (kind === 'render' ? 'Answered, then the page failed to draw' : 'Answered: ' + plural(data.units, 'unit')),
+    };
+    void refreshTraces();
+    // Render Error answers, then makes the page fail to draw on purpose; reloading the window recovers.
+    if (kind === 'render') app.broken = true;
+  } catch (error) {
+    app.probeRun = { kind, running: false, unavailable: error.status === 401 || error.status === 403
+      ? 'This operator session cannot run probes.' : probeTitle(kind) + ' could not run. Try again.' };
+  }
+}
+
+export function answerRenderAlert(run) {
+  app.confirmRender = false;
+  if (run) void startProbe('render', true);
+  else void focus('probe-run');
+}
+
+/** Show Trace from the last run: open its trace in Traces (story 013). */
+export function showProbeTrace() {
+  if (app.probeRun?.trace) void showTrace({ trace: app.probeRun.trace, span: null });
+}
+
 /* ---------- Copy Details ---------- */
 
 function resetCopy() {
@@ -219,7 +265,7 @@ export async function copyDetails() {
 function switchView(next) {
   if (app.view !== next) {
     Object.assign(app, { query: '', traceQuery: '', searchOpen: false, selection: null, trace: '', detail: null,
-      detailGone: false, pick: null, linkNotice: '' });
+      detailGone: false, pick: null, linkNotice: '', probe: '' });
     resetCopy();
     const scroller = element('list-scroll');
     if (scroller) scroller.scrollTop = 0;
@@ -249,7 +295,7 @@ export function back() {
     if (scroller) scroller.scrollTop = restoreListScroll;
     const row = app.view === 'logs'
       ? app.selection && element('log-' + app.selection.replace(':', '-'))
-      : app.trace && element('trace-' + app.trace);
+      : app.view === 'probes' ? app.probe && element('probe-' + app.probe) : app.trace && element('trace-' + app.trace);
     (row || element('list-title'))?.focus({ preventScroll: true });
   });
 }

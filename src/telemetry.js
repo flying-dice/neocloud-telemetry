@@ -15,8 +15,10 @@ export const clock = (iso, ms = true) => iso.slice(11, ms ? 23 : 19);
 export const duration = ms => (ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2).replace(/\.?0+$/, '') + ' s');
 
 export const layerTitle = layer => titleCase(layer);
-/** A layer's tone and SF Symbol name: named, drawn with a glyph and a colour (decision 006). */
+/** A layer's tone and SF Symbol name: named, drawn with a glyph and a colour (decision 006). As on the card: Page in the
+    accent, Host mint, Backend violet. */
 export const layerSymbol = { page: 'macwindow', host: 'arrow.triangle.branch', backend: 'tray' };
+export const layerTone = { page: 'tint', host: 'mint', backend: 'violet' };
 export const severitySymbol = { trace: 'ant', debug: 'ant', info: 'info.circle', warn: 'exclamationmark.triangle', error: 'exclamationmark.circle' };
 export const severityTone = { trace: 'gray', debug: 'gray', info: 'tint', warn: 'orange', error: 'red' };
 
@@ -93,3 +95,17 @@ export function traceJson(trace) {
     logs: logs.slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time)),
   }, null, 2);
 }
+
+/** The sample probes under Try It (story 013), in the prototype's words. */
+export const probes = [
+  { id: 'ok', title: 'Probe', symbol: 'waveform.path',
+    explain: 'Calls a sample operation that answers. The call is recorded like any other.',
+    footer: 'Its trace appears under Traces within a few seconds.' },
+  { id: 'failing', title: 'Failing Probe', symbol: 'exclamationmark.triangle',
+    explain: 'Calls a sample operation whose backend raises an error on purpose, so you can see a failed trace.',
+    footer: 'Its trace appears under Traces within a few seconds.' },
+  { id: 'render', title: 'Render Error', symbol: 'rectangle.badge.xmark',
+    explain: 'Calls a sample operation that answers, then makes this window’s page fail to draw on purpose, so you can see a page error recorded.',
+    footer: 'This breaks the page on purpose. Reload the window to recover.' },
+];
+export const probeTitle = id => probes.find(probe => probe.id === id)?.title ?? 'Probe';
