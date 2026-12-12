@@ -1,15 +1,18 @@
 /* What the approved Telemetry card has of its own (neocloud-apps/design/2026-12-03-migration-review/15-telemetry.png),
    measured at 1032. The accent is the window's tint-color (App.svelte); the rest is the kit's, set through its hooks. */
 
-/* The card's dividers (182 and 493 at 1032, scaled up on a desktop; decision 002's 360 list beside the overlay sidebar)
-   and its 17 pt sidebar rows, 48 tall */
+/* The card's dividers (182 and 493 of the 1032 window, in proportion at every width with no cap; decision 002's 360
+   list beside the overlay sidebar) and its 17 pt sidebar rows, 48 tall: glyphs centred 32 in from the row's wash and
+   titles 61 in (the Kit's 24 pt glyph column, 20 before it and 17 after it) */
 .ui-workspace {
-  --ui-workspace-primary-width: clamp(176px, 17.6vw, 280px);
-  --ui-workspace-list-width: clamp(280px, 30.2vw, 340px);
+  --ui-workspace-primary-width: calc(100vw * 182 / 1032);
+  --ui-workspace-list-width: calc(100vw * 311 / 1032);
   --ui-workspace-medium-list-width: 360px;
   --ui-list-sidebar-row-min-height: 48px;
-  --ui-list-sidebar-row-padding: 12px 14px;
+  --ui-list-sidebar-row-padding: 12px 14px 12px 20px;
+  --ui-list-sidebar-glyph-gap: 17px;
   --ui-list-sidebar-font-size: 17px;
+  --ui-sidebar-header-inset: 21px;
 }
 
 /* The iPad card's 60 pt bars (the Kit's 56 puts every pane's content 4 above the card); the phone keeps the Kit's 52 */
@@ -18,12 +21,14 @@
 }
 
 /* Sidebar, as on the card: Activity 14 under the bar and its rows 13 under it, 16 in from the pane, then the Try It
-   island and the retention note 35 apart, both rounded 20 */
+   island and the retention note 35 apart, both rounded 20. The note is a sidebar row on its island: its glyph on the
+   rows' glyph axis, its words on their titles' and wrapped to the card's three lines, 13 above and below (80 tall) */
 .sidebar {
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 35px;
   --ui-sidebar-padding: 14px 16px 16px; --ui-list-island-radius: 20px; --ui-list-card-radius: 20px;
 }
 .sidebar > nav { --ui-section-gap: 13px; }
+.retention { --ui-list-inset-grouped-row-padding: 13px 20px; }
 
 /* List: the notices and count 16 in from the pane */
 .notice { margin: 8px 16px; }
@@ -41,38 +46,40 @@
   --ui-list-selection: light-dark(color-mix(in srgb, var(--ui-tint) 8%, transparent), color-mix(in srgb, var(--ui-tint) 16%, transparent));
 }
 
-/* A trace's call or a log's message in the card's monospaced Subheadline, semibold */
-.call { font: var(--fleet-font-mono); font-weight: 600; }
+/* A trace's call or a log's message (.ui-mono-value) in the card's monospaced Subheadline, semibold */
+.rows { --ui-mono-value-font: 600 15px/20px var(--fleet-font-family-mono); }
 
 /* The app (or level and writer) line in Subheadline, 4 below, its duration or time at the trailing edge */
 .line { display: flex; gap: 8px; margin-top: 4px; font: var(--fleet-font-subheadline); }
 .trailing { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 
-/* The failure count 8 after the time and spans, its glyph beside it */
-.failures { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; }
+/* The failure badge 12 after the time and spans (its 15 pt glyph 5 past the footnote's own gap) and the count 22 after
+   the glyph, as on the card */
+.failures { display: inline-flex; align-items: center; gap: 20px; margin-inline-start: 5px; }
 
 /* Detail: 24 apart and 24 in (18 on a phone), headings in Title 3 (20/25); the header 26 under the bar (21 on a phone) */
 .detail {
   --ui-detail-stack-gap: 24px; --ui-detail-stack-padding: 26px 24px 32px;
   --ui-section-header-font-size: 20px; --ui-section-header-line-height: 25px;
 }
-.detail-head { display: grid; gap: 6px; }
 @media (width < 700px) {
   .detail { --ui-detail-stack-padding: 21px 18px 32px; }
 }
 /* A trace: the header, failure, Timeline and Trace Logs 16 apart, as on the card, each section's rows straight under its
    heading or scale */
 .trace { --ui-detail-stack-gap: 16px; --ui-section-gap: 0px; }
+/* A trace's or a log's header (.ui-inspector-header--stacked): its lines 6 apart across the pane, a trace's call in the
+   card's monospaced large title (a log's level keeps the stacked header's Title 1) */
+.detail { --ui-inspector-header-gap: 6px; --ui-inspector-header-align: stretch; }
+.trace { --ui-inspector-title-font: var(--fleet-font-mono-large-title); }
 
-/* The call as the card's monospaced large title over app, duration and spans, then the start time and trace ID in
-   Caption (monospaced) */
-.trace-title { font: var(--fleet-font-mono-large-title); overflow-wrap: anywhere; }
+/* Under the call, app, duration and spans in medium Subheadline (the Kit has no medium type token), then the start time
+   and trace ID in monospaced Caption (.ui-mono-value at the caption's size) */
 .trace-facts { font: var(--fleet-font-subheadline); font-weight: 500; }
-.trace-id { font: var(--fleet-font-caption); overflow-wrap: anywhere; }
+.trace-id { --ui-mono-value-font: var(--fleet-font-caption); overflow-wrap: anywhere; }
 
-/* A log: its level as a Title 1 heading over the message in monospaced type */
-.log-level { font: var(--fleet-font-title1); }
-.message { font: var(--fleet-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A log's message (.ui-mono-value) kept as written */
+.message { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The fault card's and the notices' 15 pt details in red, as on the card */
 .fault, .notice { --ui-callout-secondary: var(--fleet-red); --ui-callout-font-size: 15px; }
@@ -91,14 +98,16 @@
   .steps { --ui-list-row-padding: 4.5px 0 13.5px; }
 }
 
-/* A step: glyph and name indented 10 per depth, the layer and duration at the end in footnote type */
-.step-line { display: flex; align-items: center; gap: 6px; padding-inline-start: calc(var(--depth) * 10px); font: var(--fleet-font-footnote); }
-.step-name { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font: var(--fleet-font-mono); color: var(--ui-tone, inherit); }
+/* A step: glyph and name (.ui-mono-value) indented 8.5 per depth (the card's), the layer and duration at the end in footnote type; a
+   failed step's name in its tone (the Kit's toned words, .ui-list-state, are semibold; the card's are not) */
+.step-line { display: flex; align-items: center; gap: 6px; padding-inline-start: calc(var(--depth) * 8.5px); font: var(--fleet-font-footnote); }
+.step-name { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; color: var(--ui-tone, inherit); }
 .step-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-duration { font-variant-numeric: tabular-nums; }
 
-/* The bar on the trace's own scale (decision 005): an 8 pt track 6 below the name, the step's part of it in its layer at
-   75 %, at least 4 wide; a failed step pale with a red outline */
+/* The bar on the trace's own scale (decision 005), the app's own chart geometry: an 8 pt track in the separator colour
+   6 below the name, the step's part of it in its layer's tone (data-tone) at 75 %, at least 4 wide; a failed step the
+   tone at 30 % with an outline in the Fleet red */
 .track { position: relative; display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--fleet-separator); }
 .bar {
   position: absolute; inset-block: 0; inset-inline-start: calc(var(--start) * 100%); width: max(4px, calc(var(--width) * 100%));

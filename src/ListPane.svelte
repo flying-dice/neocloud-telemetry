@@ -103,7 +103,7 @@
                 data-log-id={line.id} data-writer={line.app} data-level={line.level}
                 aria-current={!app.compact && key === app.selection ? 'true' : undefined} onclick={() => chooseLog(line)}>
                 <span class="ui-list-content">
-                  <span class="ui-list-subtitle call">{line.message}</span>
+                  <span class="ui-list-subtitle ui-mono-value call">{line.message}</span>
                   <span class="line ui-list-secondary">
                     <span><span class="ui-list-state" data-tone={severityTone[line.level]}>{titleCase(line.level)}</span> · {line.app}</span>
                     <time class="trailing" datetime={logTime(line)} title={longTime(logTime(line))}>{clock(logTime(line))}</time>
@@ -165,13 +165,13 @@
                 data-trace={trace.trace} aria-current={!app.compact && trace.trace === app.trace ? 'true' : undefined}
                 onclick={() => chooseTrace(trace.trace)}>
                 <span class="ui-list-content">
-                  <span class="ui-list-title call">{trace.call}</span>
+                  <span class="ui-list-title ui-mono-value call">{trace.call}</span>
                   <span class="line ui-list-secondary"><span>{trace.app}</span><span class="trailing">{duration(trace.durationMs)}</span></span>
                   <span class="ui-list-footnote ui-list-secondary">
                     <span>{clock(trace.started, false)} · {plural(trace.spanCount, 'span')}</span>
                     {#if trace.failed}
                       <span class="ui-list-state failures" data-tone="red">
-                        <ui-image-view image="exclamationmark.circle.fill" point-size="13" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+                        <ui-image-view image="exclamationmark.circle.fill" point-size="18" tint-color="currentColor" aria-hidden="true"></ui-image-view>
                         <span>{trace.failed} failed</span>
                       </span>
                     {/if}

@@ -11,14 +11,20 @@
   let marked = $derived(app.pick?.kind === 'span' ? app.pick.id : app.pick?.kind === 'log' ? logs[app.pick.id]?.span : null);
   const sortedAttributes = attributes => Object.entries(attributes).sort(([a], [b]) => a.localeCompare(b));
   const status = { ok: 'OK', error: 'Failed', unset: 'Not set' };
+  // The card's glyphs, drawn about as wide as its SF Symbols (ink 17.5 for the page, 12.5 host, 18 backend, 14 a failed
+  // step and 15 a trace log's severity); the Fleet glyph art is narrower at the same point size. 20 is the most a step's
+  // glyph can take without making its 20 pt line, and so the timeline's rows, taller.
+  const layerGlyphSize = { page: 20, host: 19, backend: 20 };
+  const failedGlyphSize = 17;
+  const logGlyphSize = 18;
 </script>
 
 {#if trace}
   <article class="ui-detail-stack detail trace" data-testid="trace-detail">
-    <header class="detail-head">
-      <h3 class="trace-title" data-testid="trace-title">{trace.call}</h3>
+    <header class="ui-inspector-header ui-inspector-header--stacked">
+      <h3 class="ui-inspector-header-title trace-title" data-testid="trace-title">{trace.call}</h3>
       <p class="trace-facts">{trace.app} · {duration(trace.durationMs)} · {plural(trace.spanCount, 'span')}</p>
-      <p class="trace-id ui-list-secondary"><span class="ui-mono"><time datetime={trace.started}>{clock(trace.started)}</time> · <span aria-label={'Trace ID ' + trace.trace}>{trace.trace}</span></span></p>
+      <p class="ui-mono-value ui-list-secondary trace-id"><span><time datetime={trace.started}>{clock(trace.started)}</time> · <span aria-label={'Trace ID ' + trace.trace}>{trace.trace}</span></span></p>
     </header>
     {#if app.detailGone}
       <p class="ui-callout" data-tone="gray" role="status" data-testid="trace-gone">
@@ -54,8 +60,9 @@
               onclick={() => toggle('span', span.id)}>
               <span class="ui-list-content">
                 <span class="step-line">
-                  <span class="step-name" data-tone={failed ? 'red' : undefined}>
-                    <ui-image-view image={failed ? 'exclamationmark.circle' : layerSymbol[span.layer]} point-size="15" tint-color="currentColor"></ui-image-view>
+                  <span class="ui-mono-value step-name" data-tone={failed ? 'red' : undefined}>
+                    <ui-image-view image={failed ? 'exclamationmark.circle' : layerSymbol[span.layer]}
+                      point-size={failed ? failedGlyphSize : layerGlyphSize[span.layer]} tint-color="currentColor"></ui-image-view>
                     <span>{span.name}</span>
                   </span>
                   <span class="ui-list-state" data-tone={layerTone[span.layer]}>{layerTitle(span.layer)}</span>
@@ -92,7 +99,7 @@
                 aria-expanded={expanded} aria-label={titleCase(log.severity) + ', ' + log.message + ', ' + layerTitle(log.layer) + ', ' + clock(log.time)}
                 onclick={() => toggle('log', index)}>
                 <span class="ui-list-content log-line" data-tone={severityTone[log.severity]}>
-                  <ui-image-view image={severitySymbol[log.severity]} point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+                  <ui-image-view image={severitySymbol[log.severity]} point-size={logGlyphSize} tint-color="currentColor" aria-hidden="true"></ui-image-view>
                   <span>{log.message}</span>
                 </span>
               </button>

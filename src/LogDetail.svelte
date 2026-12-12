@@ -11,9 +11,9 @@
 
 {#if line}
   <article class="ui-detail-stack detail" data-testid="log-detail" data-level={line.level}>
-    <header class="detail-head">
-      <h3 class="log-level ui-list-state" data-tone={severityTone[line.level]}>{titleCase(line.level)}</h3>
-      <p class="message">{line.message}</p>
+    <header class="ui-inspector-header ui-inspector-header--stacked">
+      <h3 class="ui-inspector-header-title ui-list-state" data-tone={severityTone[line.level]}>{titleCase(line.level)}</h3>
+      <p class="ui-mono-value message">{line.message}</p>
       <time class="ui-list-secondary" datetime={logTime(line)}>{longTime(logTime(line))}</time>
     </header>
     <ul class="ui-list ui-list--inset-grouped" aria-label="Details">

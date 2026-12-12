@@ -537,9 +537,9 @@ def layout(page, _host, artifacts=None):
     if width >= 900:
         expect(sidebar).to_be_visible()
         expect(log_detail).to_be_visible()
-        # The approved card's dividers, 182 and 493 at 1032 wide, scaled up on a desktop.
-        sidebar_width = min(280, max(176, width * .176))
-        list_width = min(340, max(280, width * .302))
+        # The approved card's dividers, 182 and 493 at 1032 wide, in proportion at every width (13 December ruling).
+        sidebar_width = width * 182 / 1032
+        list_width = width * 311 / 1032
         assert abs(logs.bounding_box()["x"] - sidebar_width) <= 1
         assert abs(log_detail.bounding_box()["x"] - sidebar_width - list_width) <= 1
     else:

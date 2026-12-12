@@ -24,7 +24,7 @@
           <li>
             <button id={'nav-' + section.id} class="ui-list-row ui-list-row--sidebar" type="button" data-testid={'nav-' + section.id}
               aria-current={app.view === section.id ? 'true' : undefined} onclick={() => navigate(section.id)}>
-              <span class="ui-list-media"><ui-image-view image={section.symbol} point-size="17" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
+              <span class="ui-list-media"><ui-image-view image={section.symbol} point-size="20" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
               <span class="ui-list-title">{section.title}</span>
             </button>
           </li>
@@ -42,8 +42,8 @@
       </li>
     </ul>
     <ul class="ui-list ui-list--inset-grouped retention">
-      <li class="ui-list-row">
-        <ui-image-view class="ui-list-secondary" image="info.circle" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+      <li class="ui-list-row ui-list-row--sidebar">
+        <span class="ui-list-media ui-list-secondary"><ui-image-view image="info.circle" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
         <!-- Traces are held in host memory (decision 003); logs are kept as long as the node keeps them (decision 012). -->
         <p class="ui-section-footer">{app.capabilities.traces ? 'Stored in host memory' : 'Log retention is set by the node.'}</p>
       </li>
