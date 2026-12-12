@@ -5,6 +5,10 @@ const writerConcurrency = 6;
 
 export const levels = ['trace', 'debug', 'info', 'warn', 'error'];
 
+const traceId = /^[0-9a-f]{32}$/;
+const spanId = /^[0-9a-f]{8,32}$/;
+const optionalLink = (value, pattern) => value === undefined || value === null || (typeof value === 'string' && pattern.test(value));
+
 class ReadError extends Error {
   constructor(status) {
     super('The node could not return its logs.');
@@ -49,11 +53,13 @@ async function readLogs(app, cursor, signal) {
       lines.some(line => !line || !Number.isSafeInteger(line.id) || line.id < 1 ||
         !Number.isFinite(line.at) || Math.abs(line.at) > 8.64e12 ||
         !levels.includes(line.level) ||
-        [line.message, line.revision, line.node].some(value => typeof value !== 'string'))) {
+        [line.message, line.revision, line.node].some(value => typeof value !== 'string') ||
+        // A provider with bounded trace reads (NEOC-617) names the trace and step a line was written in.
+        !optionalLink(line.trace, traceId) || !optionalLink(line.span, spanId))) {
     throw new ReadError(502);
   }
-  return lines.filter(line => line.id > cursor).map(({ id, at, level, message, revision, node }) => ({
-    app, id, at, level, message, revision, node
+  return lines.filter(line => line.id > cursor).map(({ id, at, level, message, revision, node, trace, span }) => ({
+    app, id, at, level, message, revision, node, ...(trace !== undefined && { trace, span: span ?? null }),
   }));
 }
 

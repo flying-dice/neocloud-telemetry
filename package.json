@@ -3,12 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm --prefix node_modules/uikit-lit run build && node scripts/build-uikit.mjs"
+    "build": "vite build",
+    "prebuild": "npm --prefix node_modules/uikit-lit run build",
+    "predev": "npm --prefix node_modules/uikit-lit run build",
+    "dev": "vite --host 127.0.0.1"
+  },
+  "dependencies": {
+    "svelte": "5.59.2"
   },
   "devDependencies": {
     "@phosphor-icons/core": "2.1.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.2",
     "typescript": "7.0.2",
-    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/8fe357cbbc53023a68222cacad1538b6b517d14b",
+    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/1acb6fe74f8b2f58dd9bf531117a1ba5af921569",
     "vite": "8.4.0"
   }
 }

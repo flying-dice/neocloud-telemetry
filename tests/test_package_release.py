@@ -55,10 +55,11 @@ class ReleasePackageTests(unittest.TestCase):
     def test_telemetry_release_has_only_runtime_assets_and_existing_permissions(self):
         source = Path(__file__).resolve().parents[1] / "app"
         with tarfile.open(package(source, "v1.0.0", self.output)) as bundle:
-            self.assertEqual(set(bundle.getnames()), {
-                "neocloud.json", "main.luau", "public/index.html", "public/telemetry.css",
-                "public/telemetry.js", "public/operator-logs.js", "public/uikit.js", "public/uikit.css", "public/uikit-notices.txt",
-            })
+            names = set(bundle.getnames())
+            # The Vite build (npm run build): the page, one hashed module and stylesheet, and the notices.
+            assets = {name for name in names if name.startswith("public/assets/")}
+            self.assertEqual(names - assets, {"neocloud.json", "main.luau", "public/index.html", "public/notices.txt"})
+            self.assertEqual(sorted(Path(name).suffix for name in assets), [".css", ".js"])
             manifest = json.load(bundle.extractfile("neocloud.json"))
             self.assertEqual(manifest["apis"], ["neocloud:http"])
             self.assertEqual(manifest["resource_allowlist"], ["kv://apps/registry"])

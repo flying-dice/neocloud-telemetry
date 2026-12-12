@@ -7,7 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from fixture import INDEX, MOUNT, Operator, record, serve
+from fixture import INDEX, MOUNT, QUERY_INDEX, SEARCH, TRACES, Operator, record, serve
 
 VIEWPORTS = ((1100, 700), (1032, 1376), (834, 1194), (852, 393), (393, 852), (360, 420))
 WIDE = {"width": 1100, "height": 700}
@@ -25,6 +25,15 @@ def row(page, writer, identifier):
 
 def detail(page):
     return item(page, "log-detail")
+
+
+def wait_for_held(page, host):
+    # The page's Content Security Policy refuses string evaluation, so wait on the fixture rather than the page.
+    for _ in range(100):
+        if host.held:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"no writer request was held: {host.requests}")
 
 
 def settle_round(page, action):
@@ -132,7 +141,7 @@ def visibility(page, host):
     expect(row(page, "writer", 1)).to_be_visible()
     host.hold = "writer"
     page.clock.run_for(5000)
-    page.wait_for_function("window.testWriterRequestHeld === true")
+    wait_for_held(page, host)
     assert len(host.held) == 1, host.requests
     before = host.requests[:]
     page.clock.run_for(5000)
@@ -173,7 +182,7 @@ def recovery(page, host):
 
 def loading(page, host):
     expect(page.get_by_text("Reading what was recorded")).to_be_visible()
-    page.wait_for_function("window.testWriterRequestHeld === true")
+    wait_for_held(page, host)
     assert host.held, host.requests
     host.release()
     expect(row(page, "writer", 1)).to_be_visible()
@@ -235,6 +244,148 @@ def revoked_session(page, host):
     permission_notice(page)
 
 
+def trace_row(page, call):
+    return item(page, "trace-row").filter(has=page.locator(".call", has_text=re.compile(f"^{re.escape(call)}$")))
+
+
+def open_search_trace(page):
+    expect(item(page, "trace-row")).to_have_count(4)
+    trace_row(page, "notes.search").tap()
+    expect(item(page, "trace-title")).to_have_text("notes.search")
+
+
+def traces_card(page, host):
+    """The card's Trace route: newest first, the failure in words, the timeline on the trace's own scale, its logs."""
+    expect(item(page, "nav-traces")).to_have_attribute("aria-current", "true")
+    expect(item(page, "trace-row")).to_have_count(4)
+    expect(item(page, "trace-row").locator(".call")).to_have_text(
+        ["notes.search", "todos.list", "notes.list", "calculator.evaluate"])
+    first = trace_row(page, "notes.search")
+    for text in ("Notes", "284 ms", "09:41:08", "4 spans", "1 failed"):
+        expect(first).to_contain_text(text)
+    expect(trace_row(page, "todos.list")).not_to_contain_text("failed")
+    expect(page.get_by_text("Stored in host memory")).to_be_visible()
+    open_search_trace(page)
+    trace = item(page, "trace-detail")
+    for text in ("Notes · 284 ms · 4 spans", "09:41:08.215", SEARCH):
+        expect(trace).to_contain_text(text)
+    expect(item(page, "fault")).to_contain_text("Something in this trace failed.")
+    expect(item(page, "fault")).to_contain_text("query_index timed out.")
+    steps = item(page, "span-row")
+    expect(steps).to_have_count(4)
+    assert [steps.nth(i).get_attribute("data-depth") for i in range(4)] == ["0", "1", "2", "3"]
+    for index, (name, layer, ms) in enumerate((("Search requested", "Page", "284 ms"), ("app.call", "Host", "267 ms"),
+                                               ("notes.search", "Backend", "239 ms"), ("query_index", "Backend", "204 ms"))):
+        for text in (name, layer, ms):
+            expect(steps.nth(index)).to_contain_text(text)
+    # Bars share the trace's own scale (decision 005): query_index starts at 48 of 284 ms and runs 204.
+    track, bar = (steps.nth(3).locator(selector).bounding_box() for selector in (".track", ".bar"))
+    assert abs((bar["x"] - track["x"]) / track["width"] - 48 / 284) < .01, (bar, track)
+    assert abs(bar["width"] / track["width"] - 204 / 284) < .01, (bar, track)
+    failed = steps.nth(3).locator(".step-name")
+    assert failed.evaluate("el => getComputedStyle(el).color") != steps.nth(2).locator(".step-name").evaluate(
+        "el => getComputedStyle(el).color")
+    expect(steps.nth(3)).to_have_accessible_name(re.compile(r"query_index, Backend, Notes, 204 ms, starts at 48 milliseconds, failed"))
+    expect(item(page, "trace-logs")).to_contain_text("Search index did not respond in time.")
+    # A step's details open in place and close when it is chosen again (story 006).
+    steps.nth(3).tap()
+    details = item(page, "span-details")
+    for text in ("Backend", "Failed", "+48 ms", QUERY_INDEX, "error", "timed out", "index"):
+        expect(details).to_contain_text(text)
+    steps.nth(3).tap()
+    expect(details).to_have_count(0)
+    # A picked log names its step and marks it in the timeline (story 007).
+    item(page, "trace-log-row").tap()
+    expect(item(page, "trace-log-details")).to_contain_text("query_index")
+    expect(steps.nth(3)).to_have_attribute("aria-current", "true")
+    item(page, "copy-details").tap()
+    expect(item(page, "copy-status")).to_contain_text(re.compile("copied", re.I))
+    copied = json.loads(page.evaluate("window.testClipboard"))
+    assert copied["trace"] == SEARCH and copied["failed"] == 1
+    assert [(step["name"], step["depth"]) for step in copied["spans"]] == [
+        ("Search requested", 0), ("app.call", 1), ("notes.search", 2), ("query_index", 3)]
+    assert copied["logs"][0]["message"] == "Search index did not respond in time."
+    assert SEARCH in host.trace_requests and None in host.trace_requests
+
+
+def trace_filters(page, host):
+    """Failed and search combine and say how many match; search clears on switching views, Failed stays (stories 002, 003)."""
+    expect(item(page, "trace-row")).to_have_count(4)
+    item(page, "failed-filter").tap()
+    expect(item(page, "failed-filter")).to_have_attribute("aria-pressed", "true")
+    expect(item(page, "trace-row")).to_have_count(1)
+    expect(item(page, "traces-count")).to_have_text("1 of 4 Traces")
+    item(page, "trace-search-toggle").tap()
+    search = item(page, "trace-search").get_by_role("searchbox")
+    search.fill("TODO")
+    expect(item(page, "trace-row")).to_have_count(0)
+    expect(page.get_by_text("No Matching Traces")).to_be_visible()
+    item(page, "failed-filter").tap()
+    expect(item(page, "trace-row")).to_have_count(1)
+    expect(trace_row(page, "todos.list")).to_be_visible()
+    expect(item(page, "traces-count")).to_have_text("1 of 4 Traces")
+    search.fill("notes")
+    expect(item(page, "trace-row")).to_have_count(2)
+    item(page, "failed-filter").tap()
+    item(page, "nav-logs").tap()
+    item(page, "nav-traces").tap()
+    expect(item(page, "trace-search")).to_have_count(0)
+    expect(item(page, "failed-filter")).to_have_attribute("aria-pressed", "true")
+    expect(item(page, "trace-row")).to_have_count(1)
+
+
+def log_to_trace(page, host):
+    """Show Trace opens a log's trace with its step marked, clearing a filter that would hide it (story 011)."""
+    expect(item(page, "trace-row")).to_have_count(4)
+    item(page, "trace-search-toggle").tap()
+    item(page, "trace-search").get_by_role("searchbox").fill("calculator")
+    item(page, "nav-logs").tap()
+    item(page, "writer-filter").select_option("notes")
+    item(page, "severity-filter").select_option("debug")
+    expect(row(page, "notes", 2)).to_be_visible()
+    row(page, "notes", 2).tap()
+    expect(item(page, "no-trace")).to_be_visible()
+    expect(item(page, "show-trace")).to_have_count(0)
+    row(page, "notes", 1).tap()
+    expect(detail(page)).to_contain_text(SEARCH)
+    item(page, "show-trace").tap()
+    expect(item(page, "nav-traces")).to_have_attribute("aria-current", "true")
+    expect(item(page, "trace-title")).to_have_text("notes.search")
+    expect(item(page, "span-row").and_(page.locator(f'[data-span="{QUERY_INDEX}"]'))).to_have_attribute("aria-current", "true")
+    expect(trace_row(page, "notes.search")).to_be_visible()
+    # A trace the host no longer keeps is said so, and the window stays on the log.
+    host.traces = [entry for entry in host.traces if entry["trace"] != SEARCH]
+    item(page, "nav-logs").tap()
+    row(page, "notes", 1).tap()
+    item(page, "show-trace").tap()
+    expect(item(page, "link-notice")).to_contain_text(re.compile("no longer kept", re.I))
+    expect(item(page, "nav-logs")).to_have_attribute("aria-current", "true")
+    expect(detail(page)).to_contain_text("Search index did not respond in time.")
+
+
+def trace_layout(page, _host, artifacts=None):
+    """The card's Trace route at every width: list, detail and the phone's stack with Back to the list."""
+    width = page.viewport_size["width"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    open_search_trace(page)
+    expect(item(page, "fault")).to_be_visible()
+    target_size(item(page, "copy-details"))
+    for identifier in ("failed-filter", "trace-search-toggle"):
+        if width >= 700:
+            target_size(item(page, identifier))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if artifacts:
+        page.evaluate("document.activeElement?.blur()")
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=artifacts, animations="disabled", caret="hide")
+    if width < 700:
+        expect(item(page, "logs-pane")).to_be_hidden()
+        item(page, "detail-back").tap()
+        expect(trace_row(page, "notes.search")).to_be_focused()
+    else:
+        expect(item(page, "logs-pane")).to_be_visible()
+
+
 def target_size(locator):
     expect(locator).to_be_visible()
     dimensions = locator.bounding_box()
@@ -264,9 +415,9 @@ def layout(page, _host, artifacts=None):
     if width >= 900:
         expect(sidebar).to_be_visible()
         expect(log_detail).to_be_visible()
-        portrait = page.viewport_size["height"] > width
-        sidebar_width = min(240, max(176, width * .18)) if portrait else min(280, max(200, width * .286))
-        list_width = min(380, max(280, width * .343)) if portrait else min(340, max(280, width * .34))
+        # The approved card's dividers, 182 and 493 at 1032 wide, scaled up on a desktop.
+        sidebar_width = min(280, max(176, width * .176))
+        list_width = min(340, max(280, width * .302))
         assert abs(logs.bounding_box()["x"] - sidebar_width) <= 1
         assert abs(log_detail.bounding_box()["x"] - sidebar_width - list_width) <= 1
     else:
@@ -308,8 +459,11 @@ def layout(page, _host, artifacts=None):
         expect(logs).to_be_visible()
 
 
+CAPABLE = {"traces_card", "trace_filters", "log_to_trace", "trace_layout"}
+
+
 def run(browser, origin, assets, check, viewport, scheme, capture=None):
-    host = Operator()
+    host = Operator(traces=check.__name__ in CAPABLE)
     if check in (empty, partial_outage):
         host.logs = {"reader": [], "writer": []}
     if check is partial_outage:
@@ -352,8 +506,8 @@ def run(browser, origin, assets, check, viewport, scheme, capture=None):
                 if response.status >= 400 and not response.url.startswith(f"{origin}/api/") else None)
         context.route("**/*", lambda route: host.route(route, origin, assets))
         page.goto(f"{origin}{MOUNT}")
-        if check is layout:
-            layout(page, host, capture)
+        if check in (layout, trace_layout):
+            check(page, host, capture)
         else:
             check(page, host)
         background = item(page, "workspace").evaluate("""el => {
@@ -366,6 +520,8 @@ def run(browser, origin, assets, check, viewport, scheme, capture=None):
         red, green, blue = map(int, re.findall(r"\d+", background)[:3])
         assert (max(red, green, blue) < 128) == (scheme == "dark"), background
         assert not host.rejected, host.rejected
+        # Only a provider that reports trace reads is asked for them.
+        assert host.capable or not host.trace_requests, host.trace_requests
         assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
         assert not errors, errors
     finally:
@@ -391,7 +547,9 @@ def main():
         browse, filters, copy_details, refresh, visibility, loading, recovery, partial_outage, empty, bound, eviction,
         revoked_writer, revoked_session,
     )] + [(layout, {"width": width, "height": height}, scheme)
-          for width, height in VIEWPORTS for scheme in ("light", "dark")]
+          for width, height in VIEWPORTS for scheme in ("light", "dark")] + [
+        (check, WIDE, "light") for check in (traces_card, trace_filters, log_to_trace)] + [
+        (trace_layout, {"width": width, "height": height}, scheme) for width, height in VIEWPORTS for scheme in ("light", "dark")]
     failures = []
     with serve(args.public_dir) as origin, sync_playwright() as playwright:
         browser = getattr(playwright, args.browser).launch(executable_path=args.browser_executable)
@@ -399,7 +557,8 @@ def main():
             for check, viewport, scheme in cases:
                 label = f"{args.browser}: {check.__name__} ({viewport['width']}, {scheme})"
                 try:
-                    capture = args.screenshots and args.screenshots / f"{viewport['width']}-{scheme}.png"
+                    prefix = "trace-" if check is trace_layout else ""
+                    capture = args.screenshots and args.screenshots / f"{prefix}{viewport['width']}-{scheme}.png"
                     run(browser, origin, assets, check, viewport, scheme, capture)
                     print(f"{label} passed", flush=True)
                 except Exception as failure:

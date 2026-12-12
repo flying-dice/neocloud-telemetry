@@ -1,0 +1,100 @@
+/* What the approved Telemetry card has of its own (neocloud-apps/design/2026-12-03-migration-review/15-telemetry.png),
+   measured at 1032. The accent is the window's tint-color (App.svelte); the rest is the kit's, set through its hooks. */
+
+/* The card's dividers (182 and 493 at 1032, scaled up on a desktop; decision 002's 360 list beside the overlay sidebar)
+   and its 17 pt sidebar rows, 48 tall */
+.ui-workspace {
+  --ui-workspace-primary-width: clamp(176px, 17.6vw, 280px);
+  --ui-workspace-list-width: clamp(280px, 30.2vw, 340px);
+  --ui-workspace-medium-list-width: 360px;
+  --ui-list-sidebar-row-min-height: 48px;
+  --ui-list-sidebar-row-padding: 12px 14px;
+  --ui-list-sidebar-font-size: 17px;
+}
+
+/* The iPad card's 60 pt bars; the phone keeps the kit's 52 */
+@media (width >= 700px) {
+  .ui-workspace { --ui-title-bar-height: 60px; }
+}
+
+/* Sidebar: Activity and its rows 16 in from the pane, the retention note 24 below on a 16 pt island */
+.sidebar { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 4px 16px 16px; }
+.retention { --ui-list-island-radius: 16px; }
+
+/* List: the search, filters, notices and count 16 in from the pane */
+.filters { display: grid; gap: 8px; padding: 0 16px 8px; }
+.search { display: flex; }
+.notice { margin: 8px 16px; }
+.count { margin: 8px 16px 4px; font: var(--fleet-font-subheadline); }
+
+/* The list keeps its own reading position as records arrive (decision 010), so the browser does not move it as well */
+#list-scroll { overflow-anchor: none; }
+
+/* Rows straight on the pane: 17 x 16 in, separated 16 from both edges, the open one a full-width 8 % wash */
+.rows {
+  --ui-list-media-row-padding: 17px 16px;
+  --ui-list-separator-inset: 16px;
+  --ui-list-separator-inset-end: 16px;
+  --ui-list-selection: light-dark(color-mix(in srgb, var(--ui-tint) 8%, transparent), color-mix(in srgb, var(--ui-tint) 16%, transparent));
+}
+
+/* A trace's call or a log's message in the card's 15 pt monospaced semibold */
+.call { font-family: var(--fleet-font-family-mono); font-size: 15px; line-height: 20px; font-weight: 600; }
+
+/* The app (or level and writer) line in Subheadline, 4 below, its duration or time at the trailing edge */
+.line { display: flex; gap: 8px; margin-top: 4px; font: var(--fleet-font-subheadline); }
+.trailing { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+
+/* The failure count 8 after the time and spans, its glyph beside it */
+.failures { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; }
+
+/* Detail: the header, failure, Timeline and Trace Logs 24 apart and 24 in (18 on a phone), headings in Title 3 */
+.detail {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 12px 24px 32px;
+  --ui-section-header-font-size: 20px;
+}
+.detail-head { display: grid; gap: 6px; }
+@media (width < 700px) {
+  .detail { padding-inline: 18px; }
+}
+
+/* The call in the card's 34 pt monospaced title over app, duration and spans, then the start time and trace ID in 12 pt mono */
+.trace-title { font: 400 34px/41px var(--fleet-font-family-mono); overflow-wrap: anywhere; }
+.trace-facts { font: var(--fleet-font-subheadline); font-weight: 500; }
+.trace-id { font: 400 12px/16px var(--fleet-font-family-mono); overflow-wrap: anywhere; }
+
+/* A log: its level as a Title 1 heading over the message in monospaced type */
+.log-level { font: var(--fleet-font-title1); }
+.message { font: var(--fleet-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The fault card's and the notices' 15 pt details in red, as on the card */
+.fault, .notice { --ui-callout-secondary: var(--fleet-red); --ui-callout-font-size: 15px; }
+
+/* The ends of the trace's scale in footnote type */
+.scale { display: flex; justify-content: space-between; font: var(--fleet-font-footnote); font-variant-numeric: tabular-nums; }
+
+/* Steps and trace logs reach the content edge: the kit row's 12 pt inset sits outside it */
+.steps { margin-inline: -12px; }
+
+/* A step: glyph and name indented 10 per depth, the layer and duration at the end in footnote type */
+.step-line { display: flex; align-items: center; gap: 6px; padding-inline-start: calc(var(--depth) * 10px); font: var(--fleet-font-footnote); }
+.step-name { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font: var(--fleet-font-mono); color: var(--ui-tone, inherit); }
+.step-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-duration { font-variant-numeric: tabular-nums; }
+
+/* Each layer's colour (decision 006), as on the card: Page in the accent, Host teal, Backend violet */
+[data-layer=page] { --ui-tone: var(--ui-tint); }
+[data-layer=host] { --ui-tone: light-dark(#0c6d70, #6fd0d2); }
+[data-layer=backend] { --ui-tone: light-dark(#813fb3, #d0a2f2); }
+
+/* The bar on the trace's own scale (decision 005): an 8 pt track 8 below the name, the step's part of it in its layer at
+   75 %, at least 4 wide; a failed step pale with a red outline */
+.track { position: relative; display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--fleet-separator); }
+.bar {
+  position: absolute; inset-block: 0; inset-inline-start: calc(var(--start) * 100%); width: max(4px, calc(var(--width) * 100%));
+  border-radius: 4px; background: color-mix(in srgb, var(--ui-tone) 75%, transparent);
+}
+.bar.failed { background: color-mix(in srgb, var(--ui-tone) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--fleet-red); }
+
+/* A trace log: its glyph and message in Subheadline, 8 apart, in its severity's tone */
+.log-line { display: flex; align-items: center; gap: 8px; font: var(--fleet-font-subheadline); color: var(--ui-tone, inherit); }
