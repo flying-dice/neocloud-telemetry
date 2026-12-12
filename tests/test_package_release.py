@@ -75,6 +75,9 @@ class ReleasePackageTests(unittest.TestCase):
             package(self.app, "v1.0.0", self.output)
 
     def test_symlink_is_rejected(self):
-        (self.app / "elsewhere.luau").symlink_to(self.root / "elsewhere.luau")
+        try:
+            (self.app / "elsewhere.luau").symlink_to(self.root / "elsewhere.luau")
+        except OSError as error:  # Windows without Developer Mode cannot make symlinks
+            self.skipTest(f"cannot make a symlink here: {error}")
         with self.assertRaisesRegex(ValueError, "symlink"):
             package(self.app, "v1.0.0", self.output)

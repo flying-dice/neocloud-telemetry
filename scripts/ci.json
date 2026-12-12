@@ -1,0 +1,20 @@
+{
+  "app": "telemetry",
+  "requirements": ["python", "-I", "scripts/check_links.py", "requirements"],
+  "tests": ["python", "-m", "unittest", "discover", "-s", "tests"],
+  "package": ["python", "scripts/package_release.py", "{tag}", "{out}"],
+  "seal": ["python", "scripts/package_sealed.py", "{tag}", "{out}", "--neoc", "{neoc}"],
+  "reproducible": true,
+  "downloads": {
+    "neoc": {
+      "url": "https://github.com/flying-dice/neoc/releases/download/v0.4.0-alpha.2/neoc-x86_64-unknown-linux-gnu",
+      "sha256": "6b0840c21e73bf29e868f3c9cf2e9a1f5de8a90fc727f3e46badb45c22534dd4",
+      "executable": true
+    }
+  },
+  "browser": {
+    "check": ["python", "-B", "tests/browser/check_telemetry.py", "--browser", "{browser}"],
+    "browsers": ["chromium", "webkit"],
+    "assets": "sealed"
+  }
+}

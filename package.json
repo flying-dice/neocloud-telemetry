@@ -6,7 +6,8 @@
     "build": "vite build",
     "prebuild": "npm --prefix node_modules/uikit-lit run build",
     "predev": "npm --prefix node_modules/uikit-lit run build",
-    "dev": "vite --host 127.0.0.1"
+    "dev": "vite --host 127.0.0.1",
+    "ci": "python3 scripts/ci.py"
   },
   "dependencies": {
     "svelte": "5.59.2"
