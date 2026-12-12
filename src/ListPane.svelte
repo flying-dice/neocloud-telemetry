@@ -50,8 +50,8 @@
 
   <div class="ui-workspace-scroll" id="list-scroll">
     {#if app.view === 'logs'}
-      <div class="filters">
-        <ui-search-text-field id="log-search" class="search" data-testid="log-search" appearance="grouped" placeholder="Find a log"
+      <div class="ui-list-header">
+        <ui-search-text-field id="log-search" data-testid="log-search" appearance="grouped" placeholder="Find a log"
           accessibility-label="Find a log" clear-button-mode="whileEditing" text={app.query}
           oneditingChanged={event => setLogFilter('query', event.detail.text)}></ui-search-text-field>
         <ul class="ui-list ui-list--inset-grouped" aria-label="Filters">
@@ -92,7 +92,7 @@
         </div>
       {/if}
       {#if !(!app.records.length && (!app.ready || incomplete))}
-        <h2 id="logs-count" class="count ui-list-secondary" data-testid="logs-count">{count}</h2>
+        <h2 id="logs-count" class="ui-list-header-summary count" data-testid="logs-count">{count}</h2>
       {/if}
       {#if logs.length}
         <ul id="log-list" class="ui-list ui-list--grouped-media rows" aria-label="Log records">
@@ -133,8 +133,8 @@
 
     {:else if app.view === 'traces'}
       {#if app.searchOpen || app.traceQuery}
-        <div class="filters">
-          <ui-search-text-field id="trace-search" class="search" data-testid="trace-search" appearance="grouped"
+        <div class="ui-list-header">
+          <ui-search-text-field id="trace-search" data-testid="trace-search" appearance="grouped"
             placeholder="Search by call or app" accessibility-label="Search traces" clear-button-mode="whileEditing" text={app.traceQuery}
             oneditingChanged={event => setTraceQuery(event.detail.text)}></ui-search-text-field>
         </div>
@@ -155,7 +155,7 @@
         </div>
       {/if}
       {#if app.traces?.length && traceFiltering()}
-        <h2 class="count ui-list-secondary" data-testid="traces-count">{tracesCount(traces.length, app.traceTotal, true)}</h2>
+        <h2 class="ui-list-header-summary count" data-testid="traces-count">{tracesCount(traces.length, app.traceTotal, true)}</h2>
       {/if}
       {#if traces.length}
         <ul class="ui-list ui-list--grouped-media rows" aria-label="Traces" data-testid="trace-list">
@@ -184,7 +184,7 @@
           {/each}
         </ul>
         {#if app.tracesTruncated}
-          <p class="ui-section-footer count" data-testid="traces-footer">Showing the newest {traceLimit} of {app.traceTotal}.</p>
+          <p class="ui-list-header-summary count" data-testid="traces-footer">Showing the newest {traceLimit} of {app.traceTotal}.</p>
         {/if}
       {:else if app.traces?.length}
         <ui-content-unavailable-view layout="compact" heading-level="2" image="magnifyingglass" role="status" text="No Matching Traces"

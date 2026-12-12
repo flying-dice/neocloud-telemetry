@@ -16,7 +16,7 @@
     </button>
     <h2 id="sidebar-title" class="ui-title-bar-title" tabindex="-1">Telemetry</h2>
   </header>
-  <div class="ui-workspace-scroll sidebar">
+  <div class="ui-workspace-scroll ui-sidebar-content sidebar">
     <nav class="ui-section" aria-label="Activity">
       <h3 class="ui-section-header ui-list-secondary">Activity</h3>
       <ul class="ui-list ui-list--spaced">

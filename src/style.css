@@ -12,7 +12,7 @@
   --ui-list-sidebar-font-size: 17px;
 }
 
-/* The iPad card's 60 pt bars; the phone keeps the kit's 52 */
+/* The iPad card's 60 pt bars (the Kit's 56 puts every pane's content 4 above the card); the phone keeps the Kit's 52 */
 @media (width >= 700px) {
   .ui-workspace { --ui-title-bar-height: 60px; }
 }
@@ -20,16 +20,14 @@
 /* Sidebar, as on the card: Activity 14 under the bar and its rows 13 under it, 16 in from the pane, then the Try It
    island and the retention note 35 apart, both rounded 20 */
 .sidebar {
-  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 35px; padding: 14px 16px 16px;
-  --ui-list-island-radius: 20px; --ui-list-card-radius: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 35px;
+  --ui-sidebar-padding: 14px 16px 16px; --ui-list-island-radius: 20px; --ui-list-card-radius: 20px;
 }
 .sidebar > nav { --ui-section-gap: 13px; }
 
-/* List: the search, filters, notices and count 16 in from the pane */
-.filters { display: grid; gap: 8px; padding: 0 16px 8px; }
-.search { display: flex; }
+/* List: the notices and count 16 in from the pane */
 .notice { margin: 8px 16px; }
-.count { margin: 8px 16px 4px; font: var(--fleet-font-subheadline); }
+.count { margin: 8px 16px 4px; }
 
 /* The list keeps its own reading position as records arrive (decision 010), so the browser does not move it as well */
 #list-scroll { overflow-anchor: none; }
@@ -43,8 +41,8 @@
   --ui-list-selection: light-dark(color-mix(in srgb, var(--ui-tint) 8%, transparent), color-mix(in srgb, var(--ui-tint) 16%, transparent));
 }
 
-/* A trace's call or a log's message in the card's Subheadline semibold, monospaced */
-.call { font: var(--fleet-font-subheadline-bold); font-family: var(--fleet-font-family-mono); }
+/* A trace's call or a log's message in the card's monospaced Subheadline, semibold */
+.call { font: var(--fleet-font-mono); font-weight: 600; }
 
 /* The app (or level and writer) line in Subheadline, 4 below, its duration or time at the trailing edge */
 .line { display: flex; gap: 8px; margin-top: 4px; font: var(--fleet-font-subheadline); }
@@ -55,22 +53,22 @@
 
 /* Detail: 24 apart and 24 in (18 on a phone), headings in Title 3 (20/25); the header 26 under the bar (21 on a phone) */
 .detail {
-  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; padding: 26px 24px 32px;
+  --ui-detail-stack-gap: 24px; --ui-detail-stack-padding: 26px 24px 32px;
   --ui-section-header-font-size: 20px; --ui-section-header-line-height: 25px;
 }
 .detail-head { display: grid; gap: 6px; }
 @media (width < 700px) {
-  .detail { padding: 21px 18px 32px; }
+  .detail { --ui-detail-stack-padding: 21px 18px 32px; }
 }
 /* A trace: the header, failure, Timeline and Trace Logs 16 apart, as on the card, each section's rows straight under its
    heading or scale */
-.trace { gap: 16px; --ui-section-gap: 0px; }
+.trace { --ui-detail-stack-gap: 16px; --ui-section-gap: 0px; }
 
 /* The call as the card's monospaced large title over app, duration and spans, then the start time and trace ID in
-   Caption, monospaced */
+   Caption (monospaced) */
 .trace-title { font: var(--fleet-font-mono-large-title); overflow-wrap: anywhere; }
 .trace-facts { font: var(--fleet-font-subheadline); font-weight: 500; }
-.trace-id { font: var(--fleet-font-caption); font-family: var(--fleet-font-family-mono); overflow-wrap: anywhere; }
+.trace-id { font: var(--fleet-font-caption); overflow-wrap: anywhere; }
 
 /* A log: its level as a Title 1 heading over the message in monospaced type */
 .log-level { font: var(--fleet-font-title1); }

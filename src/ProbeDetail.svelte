@@ -9,7 +9,7 @@
 
 {#if probe && app.capabilities.probes}
   <!-- A probe's screen (story 013, the prototype's Try It): what it does, Run, and its last run with Show Trace. -->
-  <article class="detail" data-testid="probe-detail" data-probe={probe.id}>
+  <article class="ui-detail-stack detail" data-testid="probe-detail" data-probe={probe.id}>
     <section class="ui-section" aria-labelledby="probe-what">
       <h3 id="probe-what" class="ui-section-header">What It Does</h3>
       <ul class="ui-list ui-list--inset-grouped"><li class="ui-list-row">{probe.explain}</li></ul>
@@ -52,7 +52,7 @@
     {/if}
   </article>
 {:else}
-  <div class="detail" data-testid="probe-detail">
+  <div class="ui-detail-stack detail" data-testid="probe-detail">
     <!-- Without probes the list says so, and the detail stays empty, as Traces does. -->
     {#if app.capabilities.probes}
       <ui-content-unavailable-view layout="compact" heading-level="3" image="play.circle" text="Run a Probe"

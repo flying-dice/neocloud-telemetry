@@ -14,11 +14,11 @@
 </script>
 
 {#if trace}
-  <article class="detail trace" data-testid="trace-detail">
+  <article class="ui-detail-stack detail trace" data-testid="trace-detail">
     <header class="detail-head">
       <h3 class="trace-title" data-testid="trace-title">{trace.call}</h3>
       <p class="trace-facts">{trace.app} · {duration(trace.durationMs)} · {plural(trace.spanCount, 'span')}</p>
-      <p class="trace-id ui-list-secondary"><time datetime={trace.started}>{clock(trace.started)}</time> · <span aria-label={'Trace ID ' + trace.trace}>{trace.trace}</span></p>
+      <p class="trace-id ui-list-secondary"><span class="ui-mono"><time datetime={trace.started}>{clock(trace.started)}</time> · <span aria-label={'Trace ID ' + trace.trace}>{trace.trace}</span></span></p>
     </header>
     {#if app.detailGone}
       <p class="ui-callout" data-tone="gray" role="status" data-testid="trace-gone">
@@ -115,7 +115,7 @@
     </section>
   </article>
 {:else}
-  <div class="detail" data-testid="trace-detail">
+  <div class="ui-detail-stack detail" data-testid="trace-detail">
     {#if app.trace && app.detailFailure}
       <ui-content-unavailable-view layout="compact" heading-level="3" image="exclamationmark.triangle" role="status" text="Trace Didn’t Load"
         secondary-text={app.detailFailure}>

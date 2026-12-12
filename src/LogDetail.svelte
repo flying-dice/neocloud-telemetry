@@ -10,7 +10,7 @@
 </script>
 
 {#if line}
-  <article class="detail" data-testid="log-detail" data-level={line.level}>
+  <article class="ui-detail-stack detail" data-testid="log-detail" data-level={line.level}>
     <header class="detail-head">
       <h3 class="log-level ui-list-state" data-tone={severityTone[line.level]}>{titleCase(line.level)}</h3>
       <p class="message">{line.message}</p>
@@ -38,7 +38,7 @@
     {/if}
   </article>
 {:else}
-  <div class="detail" data-testid="log-detail">
+  <div class="ui-detail-stack detail" data-testid="log-detail">
     <ui-content-unavailable-view layout="compact" heading-level="3" image={logGone() ? 'clock.arrow.circlepath' : 'text.alignleft'}
       text={logGone() ? 'Log Unavailable' : 'Select a Log'}
       secondary-text={logGone() ? 'This log is no longer available.' : 'Choose a log to read its details.'}></ui-content-unavailable-view>
